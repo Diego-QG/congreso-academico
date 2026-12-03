@@ -100,6 +100,17 @@ export function startCommitteeDemoSession(rememberMe = false) {
   return participant;
 }
 
+export function startReviewerDemoSession(rememberMe = false) {
+  const participant = {
+    nombres: 'Revisor',
+    apellidos: 'Demostración',
+    email: 'revisor.demo@local',
+    rolParticipacion: 'revisor'
+  };
+  setCurrentParticipant(participant, rememberMe);
+  return participant;
+}
+
 export async function createAccount(participant, password) {
   const accounts = readAccounts();
   const email = normalizeEmail(participant.email);
