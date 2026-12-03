@@ -2,7 +2,7 @@
 
 Estructura de las entidades que comparten las historias. Cada entidad tiene un
 responsable; cambiar un campo requiere acuerdo del grupo.
-Los datos de prueba están en `src/data/seed.json`.
+Los datos de prueba están en `frontend/src/data/seed.json`.
 
 ## Usuario (HU-1 · Hugo)
 

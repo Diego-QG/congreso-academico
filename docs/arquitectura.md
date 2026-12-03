@@ -2,8 +2,10 @@
 
 ## Estructura
 
+El frontend está en `frontend/` y el backend en `backend/`. Dentro del frontend:
+
 ```
-src/
+frontend/src/
 ├── main.jsx                punto de entrada
 ├── App.jsx                 solo rutas
 ├── data/
@@ -55,10 +57,10 @@ contraseñas se derivan con PBKDF2 mediante Web Crypto. Esto no sustituye la
 autenticación del servidor ni protege frente a la modificación del almacenamiento
 del navegador; no usar para cuentas o datos reales. La versión de producción
 debe validar credenciales y sesiones en el backend.
-El botón «Entrar como comité (demo)» crea una sesión local para probar HU-2;
-debe retirarse o reemplazarse por autenticación real antes de publicar.
+Los botones «Entrar como comité» y «Entrar como revisor» crean una sesión local para probar
+HU-2 y HU-5; deben retirarse o reemplazarse por autenticación real antes de publicar.
 
-El repositorio se divide en `frontend/` (todo lo anterior) y `backend/`, con los mismos nombres de entidad:
+El backend va en `backend/`, con los mismos nombres de entidad:
 
 ```
 backend/src/
