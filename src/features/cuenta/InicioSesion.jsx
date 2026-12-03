@@ -4,7 +4,8 @@ import DisenoAcceso from "../../shared/DisenoAcceso";
 import {
   getParticipantHome,
   signIn,
-  startCommitteeDemoSession
+  startCommitteeDemoSession,
+  startReviewerDemoSession
 } from "../../shared/cuentaServicio";
 import "./InicioSesion.css";
 
@@ -46,12 +47,12 @@ function InicioSesion() {
       setIsSubmitting(false);
     }
   };
-  const handleCommitteeDemo = () => {
+  const handleDemo = (startSession) => {
     setErrorMessage("");
     setCredentialsInvalid(false);
     setIsStartingDemo(true);
     try {
-      const participant = startCommitteeDemoSession(rememberMe);
+      const participant = startSession(rememberMe);
       navigate(getParticipantHome(participant), {
         replace: true,
         state: { registration: participant }
@@ -171,15 +172,25 @@ function InicioSesion() {
           </form>
 
           <div className="login-demo-access">
-            <p>¿Necesita revisar la configuración de la edición?</p>
-            <button
-              className="login-demo-button"
-              disabled={isSubmitting || isStartingDemo}
-              onClick={handleCommitteeDemo}
-              type="button"
-            >
-              {isStartingDemo ? "Abriendo demostración..." : "Entrar como comité"}
-            </button>
+            <p>¿Necesita probar la plataforma con otro rol?</p>
+            <div className="login-demo-buttons">
+              <button
+                className="login-demo-button"
+                disabled={isSubmitting || isStartingDemo}
+                onClick={() => handleDemo(startCommitteeDemoSession)}
+                type="button"
+              >
+                Entrar como comité
+              </button>
+              <button
+                className="login-demo-button"
+                disabled={isSubmitting || isStartingDemo}
+                onClick={() => handleDemo(startReviewerDemoSession)}
+                type="button"
+              >
+                Entrar como revisor
+              </button>
+            </div>
             <small>Acceso local de demostración; no usar en producción.</small>
           </div>
 

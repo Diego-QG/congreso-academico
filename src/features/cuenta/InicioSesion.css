@@ -172,7 +172,14 @@
   font-size: 12px;
 }
 
+.login-demo-buttons {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
 .login-demo-button {
+  flex: 1;
   width: 100%;
   padding: 10px 12px;
   border: 1px solid #7A2231;
