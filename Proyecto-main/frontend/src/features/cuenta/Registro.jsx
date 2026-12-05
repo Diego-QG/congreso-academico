@@ -69,16 +69,16 @@ function validateRegistration(formData) {
 
 function Registro() {
   const [formData, setFormData] = useState({
-    nombres: 'Rosa María',
-    apellidos: 'Quispe Ttito',
-    email: 'rosa.quispe@aloe.ulima.edu.pe',
+    nombres: '',
+    apellidos: '',
+    email: '',
     institucion: 'Universidad de Lima',
     password: '',
     confirmPassword: '',
-    carrera: 'Ingeniería de Sistemas',
-    codigoAlumno: '20211547',
-    rolParticipacion: 'autor', // 'autor', 'revisor' o 'ambos'
-    aceptaBases: true
+    carrera: '',
+    codigoAlumno: '',
+    rolParticipacion: '',
+    aceptaBases: false
   });
 
   const [showPassword, setShowPassword] = useState(false);
@@ -120,7 +120,8 @@ function Registro() {
       institucion: formData.institucion,
       carrera: formData.carrera,
       codigoAlumno: formData.codigoAlumno,
-      rolParticipacion: formData.rolParticipacion
+      rolParticipacion: formData.rolParticipacion,
+      aceptaBases: formData.aceptaBases
     };
     setServiceError('');
     setIsSubmitting(true);
@@ -293,6 +294,7 @@ function Registro() {
                     aria-invalid={Boolean(errors.carrera)}
                     className={errors.carrera ? 'input-field-error' : ''}
                   >
+                    <option value="">Seleccione una carrera</option>
                     <option value="Ingeniería de Sistemas">Ingeniería de Sistemas</option>
                     <option value="Ingeniería Industrial">Ingeniería Industrial</option>
                     <option value="Administración">Administración</option>

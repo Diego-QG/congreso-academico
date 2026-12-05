@@ -3,8 +3,6 @@ import { Navigate, useLocation } from 'react-router-dom';
 import {
   changeAccountPassword,
   getCurrentParticipant,
-  hasRememberedSession,
-  signIn,
   updateCurrentParticipant
 } from '../../shared/cuentaServicio';
 import './MiCuenta.css';
@@ -61,7 +59,7 @@ function AccountForm({ registration }) {
     setProfile((current) => ({ ...current, [name]: value }));
   };
 
-  const saveProfile = (event) => {
+  const saveProfile = async (event) => {
     event.preventDefault();
     const updatedRegistration = {
       ...registration,
@@ -69,10 +67,10 @@ function AccountForm({ registration }) {
       lineasInteres: selectedInterests
     };
     try {
-      updateCurrentParticipant(updatedRegistration);
+      await updateCurrentParticipant(updatedRegistration);
       setMessage('Los cambios de su perfil se guardaron correctamente.');
-    } catch {
-      setMessage('No se pudieron guardar los cambios. Inténtelo nuevamente.');
+    } catch (error) {
+      setMessage(error.message || 'No se pudieron guardar los cambios. Inténtelo nuevamente.');
     }
   };
 
@@ -96,24 +94,11 @@ function AccountForm({ registration }) {
       return;
     }
     try {
-      const participant = await signIn(
-        profile.email,
-        passwords.current,
-        hasRememberedSession()
-      );
-      if (!participant) {
-        setPasswordMessage('La contraseña actual no es correcta.');
-        return;
-      }
-      const updated = await changeAccountPassword(profile.email, passwords.next);
-      if (!updated) {
-        setPasswordMessage('No se pudo encontrar la cuenta. Inicie sesión nuevamente.');
-        return;
-      }
+      await changeAccountPassword(passwords.current, passwords.next);
       setPasswords({ current: '', next: '', confirm: '' });
       setPasswordMessage('La contraseña se actualizó correctamente.');
-    } catch {
-      setPasswordMessage('No se pudo actualizar la contraseña. Inténtelo nuevamente.');
+    } catch (error) {
+      setPasswordMessage(error.message || 'No se pudo actualizar la contraseña. Inténtelo nuevamente.');
     }
   };
 

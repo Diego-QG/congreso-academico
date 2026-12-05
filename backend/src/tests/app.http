@@ -1,5 +1,0 @@
-### El servidor está prendido
-GET http://localhost:3005/
-
-### Una ruta que no existe (debe dar 404)
-GET http://localhost:3005/no-existe

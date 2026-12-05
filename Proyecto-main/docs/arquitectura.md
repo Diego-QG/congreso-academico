@@ -2,7 +2,7 @@
 
 ## Estructura
 
-El frontend está en `frontend/` y el backend en `backend/`. Dentro del frontend:
+El frontend está en `frontend/`. El backend Express se desarrolla en un repositorio separado. Dentro del frontend:
 
 ```
 frontend/src/
@@ -27,10 +27,10 @@ recién ahí se le agregan subcarpetas (`components/`, `pages/`).
 
 ## Reglas
 
-1. **Solo los servicios tocan los datos.** Los archivos `*Servicio.js` son los únicos que leen
-   `seed.json` o `localStorage`. Las pantallas piden los datos al servicio o al contexto.
-   En la segunda entrega solo cambia el interior de los servicios (de `localStorage` a `fetch`),
-   y ninguna pantalla se toca.
+1. **Los servicios median el acceso a los datos.** Las pantallas piden los datos al servicio o al contexto.
+   En HU-1, `shared/cuentaServicio.js` consume la API mediante `shared/api.js`. Solo se conserva en
+   `sessionStorage` o `localStorage` el token y una copia de los datos del participante para mantener
+   la sesión de interfaz; las contraseñas y cuentas se guardan en el backend.
 2. **Una entidad no importa archivos de otra.** Solo puede importar de `shared/` y `data/`.
    Si dos entidades necesitan lo mismo, va a `shared/`.
 3. **Componentes comunes en `shared/`:** encabezado, navegación, pie, formulario de evaluación por
@@ -49,34 +49,43 @@ recién ahí se le agregan subcarpetas (`components/`, `pages/`).
    - Servicios y contextos: `camelCase` con sufijo (`revisionesServicio.js`, `revisionesContexto.js`).
    - El nombre dice qué hace (`MisTrabajos`, no `Historia3`).
 
-## Segunda entrega: backend
+## Integración HU-1 con el backend
 
-Mientras no exista el backend, el registro y el acceso funcionan como una
-simulación local del prototipo: las cuentas se guardan en el navegador y las
-contraseñas se derivan con PBKDF2 mediante Web Crypto. Esto no sustituye la
-autenticación del servidor ni protege frente a la modificación del almacenamiento
-del navegador; no usar para cuentas o datos reales. La versión de producción
-debe validar credenciales y sesiones en el backend.
-Los botones «Entrar como comité» y «Entrar como revisor» crean una sesión local para probar
-HU-2 y HU-5; deben retirarse o reemplazarse por autenticación real antes de publicar.
+El backend de HU-1 corre en un repositorio separado, normalmente en `http://localhost:3000`.
+El frontend apunta a `http://localhost:3000/api` por defecto; `VITE_API_BASE_URL` permite
+configurar otra dirección.
 
-El backend va en `backend/` y sigue la estructura del proyecto de clase (`my-api`).
-Cómo correrlo y cómo agregar una entidad está en [`backend/README.md`](../backend/README.md).
+Las operaciones de cuenta consumidas por `shared/cuentaServicio.js` son:
+
+```text
+POST /api/usuarios/register
+POST /api/usuarios/login
+GET  /api/usuarios/me
+PUT  /api/usuarios/me
+PUT  /api/usuarios/me/password
+POST /api/usuarios/password-recovery
+POST /api/usuarios/password-recovery/reset
+```
+
+El token de sesión se envía como `Authorization: Bearer ...`. El cierre de sesión elimina el
+token del almacenamiento del navegador. En desarrollo, el enlace de recuperación se imprime
+en la terminal del backend; todavía no se envía correo. Los botones de acceso como comité y
+revisor siguen siendo demostraciones locales para otras historias, no autenticación del servidor.
+
+La estructura propuesta para el backend conserva las capas por entidad:
 
 ```
-backend/
-├── index.js            conecta la base de datos y prende el servidor
-├── app.js              Express: JSON, CORS y rutas
-└── src/
-    ├── config/         database.js: la conexión, lee el .env (sin credenciales en el repo)
-    ├── models/         revision.js                   una tabla
-    ├── repositories/   revisiones.repository.js      único acceso a la base de datos
-    ├── services/       revisiones.service.js         reglas de negocio y validaciones
-    ├── controllers/    revisiones.controller.js      recibe la petición y responde
-    ├── routes/         revisiones.routes.js          URL → controlador
-    └── tests/          revisiones.http               pruebas de cada ruta
+backend/src/
+├── routes/         revisionesRoutes.js        URL → controlador
+├── controllers/    revisionesController.js    recibe la petición y responde
+├── services/       revisionesService.js       reglas de negocio
+├── repositories/   revisionesRepository.js    único acceso a la base de datos
+├── middlewares/    autenticación por rol, validación, errores
+├── config/         conexión y variables de entorno (sin credenciales en el repo)
+├── app.js
+└── server.js
 ```
 
 Cada entidad recorre el sistema con el mismo nombre:
-`features/revisiones/revisionesServicio.js` → `GET /revisiones` → `revisiones.routes.js` →
-`revisiones.controller.js` → `revisiones.repository.js` → tabla `revisiones`.
+`features/revisiones/revisionesServicio.js` → `GET /api/revisiones` → `revisionesController` →
+`revisionesService` → `revisionesRepository` → tabla `revisiones`.

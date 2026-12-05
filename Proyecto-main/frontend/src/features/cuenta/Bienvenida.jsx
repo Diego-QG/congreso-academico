@@ -24,7 +24,7 @@ export default function Bienvenida() {
       <div className="registration-success-banner" role="status">
         <span className="success-banner-icon" aria-hidden="true">✓</span>
         <p>
-          Cuenta creada correctamente. Le enviamos un correo de verificación a {registration.email}.
+          Cuenta creada correctamente. Ya puede ingresar con su correo y contraseña.
         </p>
       </div>
 

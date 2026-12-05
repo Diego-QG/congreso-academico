@@ -4,12 +4,18 @@ Proyecto de Programación Web 2026-2 · Universidad de Lima · Tema 6
 
 ## Cómo correrlo
 
-El repositorio tiene dos partes:
+El proyecto tiene dos partes:
 
 - `frontend/`: la aplicación en React (Vite).
-- `backend/`: los servicios web en Express (segunda entrega).
+- `backend/`: los servicios web en Express, en un repositorio separado.
 
-Para correr el frontend:
+Para usar las funciones de cuenta, ejecuta ambos proyectos en terminales separadas. Primero inicia el backend desde la carpeta de su repositorio:
+
+```bash
+npm run dev
+```
+
+Debe quedar disponible en `http://localhost:3000`. Después inicia el frontend:
 
 ```bash
 cd frontend
@@ -17,15 +23,10 @@ npm install
 npm run dev
 ```
 
-Para probar el acceso, cree una cuenta desde «Crear cuenta» y luego inicie
-sesión con ese correo y contraseña en el mismo navegador. Las cuentas del
-prototipo se guardan localmente; no existe una cuenta de prueba predeterminada.
-Después de ingresar, cada rol llega a su espacio (autor a «Mis trabajos»,
-revisor a «Mi bandeja» y comité a «Edición»). El rol de comité debe ser asignado
-por la organización y no aparece en el registro público. Para recorrer HU-2
-y HU-5 localmente, use «Entrar como comité» o «Entrar como revisor» en el inicio de sesión.
-Esos botones crean una sesión de demostración en este navegador; no son un acceso real ni deben
-estar habilitados en producción. Esta autenticación local no debe usarse en producción.
+La HU-1 usa el backend para registrar e iniciar sesión, guardar el perfil y gestionar contraseñas. La URL de la API predeterminada es `http://localhost:3000/api`; puede cambiarse con `VITE_API_BASE_URL`.
+Las demás historias todavía pueden usar datos de demostración del frontend.
+
+En desarrollo, el enlace para recuperar la contraseña aparece en la terminal del backend; no se envía un correo real. Los botones «Entrar como comité» y «Entrar como revisor» son accesos locales de demostración para otras historias, no cuentas reales ni accesos de producción.
 
 ## Historias
 

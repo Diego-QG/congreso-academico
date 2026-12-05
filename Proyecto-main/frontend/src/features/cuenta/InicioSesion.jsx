@@ -12,9 +12,7 @@ import "./InicioSesion.css";
 function InicioSesion() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [email, setEmail] = useState(
-    location.state?.email || "rosa.quispe@aloe.ulima.edu.pe"
-  );
+  const [email, setEmail] = useState(location.state?.email || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
