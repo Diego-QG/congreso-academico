@@ -60,20 +60,23 @@ debe validar credenciales y sesiones en el backend.
 Los botones «Entrar como comité» y «Entrar como revisor» crean una sesión local para probar
 HU-2 y HU-5; deben retirarse o reemplazarse por autenticación real antes de publicar.
 
-El backend va en `backend/`, con los mismos nombres de entidad:
+El backend va en `backend/` y sigue la estructura del proyecto de clase (`my-api`).
+Cómo correrlo y cómo agregar una entidad está en [`backend/README.md`](../backend/README.md).
 
 ```
-backend/src/
-├── routes/         revisionesRoutes.js        URL → controlador
-├── controllers/    revisionesController.js    recibe la petición y responde
-├── services/       revisionesService.js       reglas de negocio
-├── repositories/   revisionesRepository.js    único acceso a la base de datos
-├── middlewares/    autenticación por rol, validación, errores
-├── config/         conexión y variables de entorno (sin credenciales en el repo)
-├── app.js
-└── server.js
+backend/
+├── index.js            conecta la base de datos y prende el servidor
+├── app.js              Express: JSON, CORS y rutas
+└── src/
+    ├── config/         database.js: la conexión, lee el .env (sin credenciales en el repo)
+    ├── models/         revision.js                   una tabla
+    ├── repositories/   revisiones.repository.js      único acceso a la base de datos
+    ├── services/       revisiones.service.js         reglas de negocio y validaciones
+    ├── controllers/    revisiones.controller.js      recibe la petición y responde
+    ├── routes/         revisiones.routes.js          URL → controlador
+    └── tests/          revisiones.http               pruebas de cada ruta
 ```
 
 Cada entidad recorre el sistema con el mismo nombre:
-`features/revisiones/revisionesServicio.js` → `GET /api/revisiones` → `revisionesController` →
-`revisionesService` → `revisionesRepository` → tabla `revisiones`.
+`features/revisiones/revisionesServicio.js` → `GET /revisiones` → `revisiones.routes.js` →
+`revisiones.controller.js` → `revisiones.repository.js` → tabla `revisiones`.
