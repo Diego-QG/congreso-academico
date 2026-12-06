@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { autenticar } from '../middlewares/auth.js';
-import * as usuariosRepository from '../repositories/usuariosRepository.js';
+import * as usuariosRepository from '../repositories/usuarios.repository.js';
 import {
   obtenerEdicionController,
   actualizarEdicionController,
