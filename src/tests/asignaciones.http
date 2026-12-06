@@ -1,0 +1,44 @@
+@api = http://localhost:3005
+
+### Antes: registre una cuenta y conviértala en comité (ver backend/README.md)
+# @name login
+POST {{api}}/usuarios/login
+Content-Type: application/json
+
+{ "email": "20200001@aloe.ulima.edu.pe", "password": "Prueba123" }
+
+### Listar
+GET {{api}}/asignaciones
+Authorization: Bearer {{login.response.body.token}}
+
+### Historial
+GET {{api}}/asignaciones/historial
+Authorization: Bearer {{login.response.body.token}}
+
+### Asignar dos revisores a un trabajo sin asignaciones (201)
+POST {{api}}/asignaciones
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "trabajoIds": ["T031"], "revisorIds": ["R5", "R8"], "fecha": "2026-10-18" }
+
+### Reasignar una pendiente
+PUT {{api}}/asignaciones/A1/reasignar
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "nuevoId": "R9", "fecha": "2026-10-18", "motivo": "El revisor no respondió al recordatorio." }
+
+### Retirar una pendiente
+DELETE {{api}}/asignaciones/A4
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "motivo": "El revisor informó un conflicto de interés." }
+
+### Error: revisión entregada (409)
+DELETE {{api}}/asignaciones/A2
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "motivo": "Prueba de una revisión entregada." }

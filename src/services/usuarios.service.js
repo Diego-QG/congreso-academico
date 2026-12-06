@@ -1,6 +1,6 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import * as usuariosRepository from '../repositories/usuariosRepository.js';
+import * as usuariosRepository from '../repositories/usuarios.repository.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 function crearError(statusCode, code, message) {
@@ -59,25 +59,34 @@ export async function registrarUsuario(datos) {
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
-  const usuario = await usuariosRepository.crearUsuario({
-    nombres,
-    apellidos,
-    email,
-    institucion,
-    rolParticipacion,
-    carrera: datos.carrera || null,
-    codigoAlumno: datos.codigoAlumno || null,
-    lineasInteres: [],
-    passwordHash,
-    aceptaBases: true
-  });
+  let usuario;
+  try {
+    usuario = await usuariosRepository.crearUsuario({
+      nombres,
+      apellidos,
+      email,
+      institucion,
+      rolParticipacion,
+      carrera: datos.carrera || null,
+      codigoAlumno: datos.codigoAlumno || null,
+      lineasInteres: [],
+      passwordHash,
+      aceptaBases: true
+    });
+  } catch (error) {
+    // Dos registros simultáneos con el mismo correo: lo detiene la restricción única.
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      throw crearError(409, 'EMAIL_TAKEN', 'Ya existe una cuenta con ese correo.');
+    }
+    throw error;
+  }
 
   const usuarioPublico = usuario.toJSON();
   delete usuarioPublico.passwordHash;
   delete usuarioPublico.tokenRecuperacionHash;
   delete usuarioPublico.tokenRecuperacionVence;
 
-  return { usuario: usuarioPublico, token };
+  return { usuario: usuarioPublico };
 }
 
 export async function iniciarSesion(datos) {
@@ -259,14 +268,17 @@ export async function solicitarRecuperacionContrasena(datos) {
       tokenRecuperacionVence: vence
     });
 
-    if (process.env.NODE_ENV !== 'production') {
+    // Todavía no se envía correo. En local el enlace sale en la terminal; en Vercel
+    // solo si se activa MOSTRAR_ENLACE_RECUPERACION (queda en los Runtime Logs).
+    if (process.env.NODE_ENV !== 'production'
+      || process.env.MOSTRAR_ENLACE_RECUPERACION === 'true') {
       const enlace = new URL(
         '/recuperar-contrasena',
         process.env.FRONTEND_URL || 'http://localhost:5173'
       );
       enlace.searchParams.set('token', token);
 
-      console.info(`[Recuperación - solo desarrollo] ${enlace.toString()}`);
+      console.info(`[Recuperación - sin correo real] ${enlace.toString()}`);
     }
   }
 
