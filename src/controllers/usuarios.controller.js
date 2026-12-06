@@ -6,7 +6,7 @@ import {
   registrarUsuario,
   restablecerContrasena,
   solicitarRecuperacionContrasena
-} from '../services/usuariosService.js';
+} from '../services/usuarios.service.js';
 
 export async function registrar(req, res, next) {
   try {

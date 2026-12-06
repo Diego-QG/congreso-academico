@@ -8,7 +8,7 @@ import {
   registrar,
   restablecerContrasenaController,
   solicitarRecuperacionController
-} from '../controllers/usuariosController.js';
+} from '../controllers/usuarios.controller.js';
 
 const router = Router();
 
