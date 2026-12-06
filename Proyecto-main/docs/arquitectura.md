@@ -51,26 +51,46 @@ recién ahí se le agregan subcarpetas (`components/`, `pages/`).
 
 ## Integración HU-1 con el backend
 
-El backend de HU-1 corre en un repositorio separado, normalmente en `http://localhost:3000`.
-El frontend apunta a `http://localhost:3000/api` por defecto; `VITE_API_BASE_URL` permite
+El backend de HU-1 corre en un repositorio separado, normalmente en `http://localhost:3005`.
+El frontend apunta a `http://localhost:3005` por defecto; `VITE_API_BASE_URL` permite
 configurar otra dirección.
 
 Las operaciones de cuenta consumidas por `shared/cuentaServicio.js` son:
 
 ```text
-POST /api/usuarios/register
-POST /api/usuarios/login
-GET  /api/usuarios/me
-PUT  /api/usuarios/me
-PUT  /api/usuarios/me/password
-POST /api/usuarios/password-recovery
-POST /api/usuarios/password-recovery/reset
+POST /usuarios/register
+POST /usuarios/login
+GET  /usuarios/me
+PUT  /usuarios/me
+PUT  /usuarios/me/password
+POST /usuarios/password-recovery
+POST /usuarios/password-recovery/reset
 ```
 
 El token de sesión se envía como `Authorization: Bearer ...`. El cierre de sesión elimina el
 token del almacenamiento del navegador. En desarrollo, el enlace de recuperación se imprime
 en la terminal del backend; todavía no se envía correo. Los botones de acceso como comité y
 revisor siguen siendo demostraciones locales para otras historias, no autenticación del servidor.
+
+## Integración HU-6 con el backend
+
+`features/programa/programaServicio.js` llama al API con `shared/api.js` (fetch + async/await).
+`ProgramaProvider.jsx` carga en paralelo (`Promise.all`, dentro de `useEffect`) el programa, las
+sesiones, los trabajos aceptados, los trabajos (para la lista de ejes) y los revisores, y guarda
+todo en `useState`. Expone `cargando` y `error`; las pantallas muestran `EstadoCarga.jsx` mientras
+tanto. Las operaciones del comité devuelven `{ ok, error }` y envían el token de la sesión.
+
+```text
+GET    /programa                PATCH /programa            (comité)
+GET    /sesiones                POST  /sesiones            (comité)
+GET    /sesiones/:id            PUT   /sesiones/:id        (comité)
+GET    /trabajos/aceptados      DELETE /sesiones/:id       (comité)
+GET    /trabajos                PUT   /sesiones/:id/trabajos (comité)
+GET    /revisores
+```
+
+Las acciones del comité necesitan una cuenta real con rol `comite` (el botón «Entrar como comité»
+es solo una sesión local sin token, y el API responde 401).
 
 La estructura propuesta para el backend conserva las capas por entidad:
 

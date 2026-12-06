@@ -3,16 +3,10 @@ import { Link } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import { usePrograma } from './programaContexto';
-import {
-  DIAS_CONGRESO,
-  JORNADA,
-  SALAS,
-  aMinutos,
-  formatearFecha,
-  textoDiasCongreso,
-} from './programaServicio';
+import { aMinutos, formatearFecha, textoDiasCongreso } from './programaServicio';
 import { conflictosDeSala } from './validaciones';
 import FormularioSesion from './FormularioSesion';
+import EstadoCarga from './EstadoCarga';
 import './ArmadoSesiones.css';
 
 function ordenar(sesiones) {
@@ -25,12 +19,14 @@ function ordenar(sesiones) {
 }
 
 export default function ArmadoSesiones() {
-  const { sesiones, programa, trabajosAceptados, guardarSesion, eliminarSesion, cambiarPublicacion } = usePrograma();
+  const { sesiones, programa, trabajosAceptados, cargando, error, guardarSesion, eliminarSesion, cambiarPublicacion } =
+    usePrograma();
   // null: cerrado · {}: nueva sesión · { sesion }: editar
   const [formulario, setFormulario] = useState(null);
   const [aEliminar, setAEliminar] = useState(null);
   const [confirmarPublicacion, setConfirmarPublicacion] = useState(false);
   const [mensaje, setMensaje] = useState(null);
+  const [procesando, setProcesando] = useState(false);
 
   const conflictos = conflictosDeSala(sesiones);
   const enConflicto = new Set(conflictos.flat().map((s) => s.id));
@@ -39,36 +35,53 @@ export default function ArmadoSesiones() {
   const asignados = new Set(sesiones.flatMap((s) => s.trabajos));
   const aceptadosAsignados = trabajosAceptados.filter((t) => asignados.has(t.id)).length;
 
-  function avisar(ok, texto) {
-    setMensaje(
-      ok
-        ? { tipo: 'exito', texto }
-        : { tipo: 'error', texto: 'No se pudo guardar en este navegador. Revise que no esté en modo privado e intente de nuevo.' },
-    );
+  // resultado: { ok, error } que devuelve el contexto después de llamar al API.
+  function avisar(resultado, texto) {
+    setMensaje(resultado.ok ? { tipo: 'exito', texto } : { tipo: 'error', texto: resultado.error });
   }
 
-  function alGuardar(datos) {
-    const ok = guardarSesion(datos);
-    avisar(ok, datos.id ? `Se guardaron los cambios de «${datos.nombre}».` : `Se creó la sesión «${datos.nombre}».`);
-    setFormulario(null);
+  // Si el API rechaza la sesión, el formulario sigue abierto y muestra el motivo.
+  async function alGuardar(datos) {
+    const resultado = await guardarSesion(datos);
+    if (resultado.ok) {
+      avisar(resultado, datos.id ? `Se guardaron los cambios de «${datos.nombre}».` : `Se creó la sesión «${datos.nombre}».`);
+      setFormulario(null);
+    }
+    return resultado;
   }
 
-  function alEliminar() {
-    const ok = eliminarSesion(aEliminar.id);
-    avisar(ok, `Se eliminó la sesión «${aEliminar.nombre}».`);
+  async function alEliminar() {
+    const sesion = aEliminar;
+    setProcesando(true);
+    const resultado = await eliminarSesion(sesion.id);
+    setProcesando(false);
+    avisar(resultado, `Se eliminó la sesión «${sesion.nombre}».`);
     setAEliminar(null);
   }
 
-  function alCambiarPublicacion() {
+  async function alCambiarPublicacion() {
     const publicar = !programa.publicado;
-    const ok = cambiarPublicacion(publicar);
+    setProcesando(true);
+    const resultado = await cambiarPublicacion(publicar);
+    setProcesando(false);
     avisar(
-      ok,
+      resultado,
       publicar
         ? 'Se publicó el programa. Ya se puede consultar en la página pública.'
         : 'Se retiró la publicación. El programa público muestra que aún no está disponible.',
     );
     setConfirmarPublicacion(false);
+  }
+
+  if (cargando || error) {
+    return (
+      <section className="armado">
+        <header className="armado-cabecera">
+          <h1>Sesiones del congreso</h1>
+        </header>
+        <EstadoCarga />
+      </section>
+    );
   }
 
   const motivoNoPublicar =
@@ -84,7 +97,7 @@ export default function ArmadoSesiones() {
         <div>
           <h1>Sesiones del congreso</h1>
           <p className="armado-sub">
-            {sesiones.length} {sesiones.length === 1 ? 'sesión' : 'sesiones'} · {textoDiasCongreso()} · Universidad de Lima
+            {sesiones.length} {sesiones.length === 1 ? 'sesión' : 'sesiones'} · {textoDiasCongreso(programa.dias)} · Universidad de Lima
           </p>
           <p className="armado-estado">
             {programa.publicado ? (
@@ -199,7 +212,7 @@ export default function ArmadoSesiones() {
       )}
 
       <div className="armado-paneles">
-        <OcupacionSalas sesiones={sesiones} enConflicto={enConflicto} />
+        <OcupacionSalas sesiones={sesiones} enConflicto={enConflicto} programa={programa} />
 
         <div className="armado-panel">
           <h2 className="armado-panel-titulo">Resumen del programa</h2>
@@ -243,8 +256,8 @@ export default function ArmadoSesiones() {
               : '.') +
             ' Esta acción no se puede deshacer.'
         }
-        textoConfirmar="Eliminar sesión"
-        onConfirmar={alEliminar}
+        textoConfirmar={procesando ? 'Eliminando…' : 'Eliminar sesión'}
+        onConfirmar={procesando ? () => {} : alEliminar}
         onCancelar={() => setAEliminar(null)}
       />
 
@@ -256,26 +269,29 @@ export default function ArmadoSesiones() {
             ? 'El programa dejará de verse en la página pública y los autores no verán su presentación hasta que vuelva a publicarlo.'
             : `Se publicarán ${sesiones.length} sesiones. Cualquier persona podrá consultarlas y cada autor verá la fecha, hora y sala de su presentación.`
         }
-        textoConfirmar={programa.publicado ? 'Retirar publicación' : 'Publicar'}
-        onConfirmar={alCambiarPublicacion}
+        textoConfirmar={procesando ? 'Guardando…' : programa.publicado ? 'Retirar publicación' : 'Publicar'}
+        onConfirmar={procesando ? () => {} : alCambiarPublicacion}
         onCancelar={() => setConfirmarPublicacion(false)}
       />
     </section>
   );
 }
 
-function OcupacionSalas({ sesiones, enConflicto }) {
-  const [dia, setDia] = useState(DIAS_CONGRESO[0]);
-  const inicio = aMinutos(JORNADA.inicio);
-  const total = aMinutos(JORNADA.fin) - inicio;
+// Días, salas y jornada vienen del programa (API), no de constantes en el código.
+function OcupacionSalas({ sesiones, enConflicto, programa }) {
+  const { dias, salas, jornadaInicio, jornadaFin } = programa;
+  const [diaElegido, setDia] = useState(null);
+  const dia = dias.includes(diaElegido) ? diaElegido : dias[0];
+  const inicio = aMinutos(jornadaInicio);
+  const total = aMinutos(jornadaFin) - inicio;
   const porcentaje = (hora) => ((Math.min(Math.max(aMinutos(hora), inicio), inicio + total) - inicio) / total) * 100;
 
   return (
     <div className="armado-panel">
       <div className="armado-panel-cabecera">
-        <h2 className="armado-panel-titulo">Ocupación de salas · {formatearFecha(dia)}</h2>
+        <h2 className="armado-panel-titulo">Ocupación de salas{dia && ` · ${formatearFecha(dia)}`}</h2>
         <div className="armado-dias" role="group" aria-label="Día">
-          {DIAS_CONGRESO.map((d) => (
+          {dias.map((d) => (
             <button
               key={d}
               type="button"
@@ -289,7 +305,7 @@ function OcupacionSalas({ sesiones, enConflicto }) {
         </div>
       </div>
       <ul className="armado-ocupacion">
-        {SALAS.map((sala) => {
+        {salas.map((sala) => {
           const delDia = sesiones
             .filter((s) => s.fecha === dia && s.sala === sala)
             .sort((a, b) => aMinutos(a.horaInicio) - aMinutos(b.horaInicio));

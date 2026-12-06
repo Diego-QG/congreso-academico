@@ -1,73 +1,70 @@
-import seed from '../../data/seed.json';
+import { apiRequest } from '../../shared/api';
+import { getAccessToken } from '../../shared/cuentaServicio';
 
-const CLAVE_SESIONES = 'congreso.sesiones';
-const CLAVE_PROGRAMA = 'congreso.programa';
-// Clave compartida con la HU-5: ahí se guardan las decisiones del comité.
-const CLAVE_DICTAMENES = 'congreso.dictamenes';
-
+// Regla del congreso (la misma que valida el backend): cada trabajo dura 20 minutos.
 export const DURACION_TRABAJO = 20;
 
-export const SALAS = ['A-101', 'B-201', 'C-305'];
-
-export const DIAS_CONGRESO = ['2026-11-12', '2026-11-13'];
-
-// Rango del día que se muestra en la ocupación de salas.
-export const JORNADA = { inicio: '08:00', fin: '19:00' };
-
-// Lee de localStorage; si no hay datos guardados devuelve los del seed.
-function leer(clave, valorInicial) {
-  try {
-    const guardado = localStorage.getItem(clave);
-    return guardado ? JSON.parse(guardado) : valorInicial;
-  } catch {
-    return valorInicial;
-  }
+// Las operaciones del comité envían el token de la sesión iniciada.
+function comoComite(opciones) {
+  return { ...opciones, token: getAccessToken() };
 }
 
-function escribir(clave, valor) {
-  try {
-    localStorage.setItem(clave, JSON.stringify(valor));
-    return true;
-  } catch {
-    return false;
-  }
+// ---- Lectura (pública) ----
+
+// Estado del programa y su configuración: días del congreso, salas y jornada.
+export function obtenerPrograma() {
+  return apiRequest('/programa');
 }
 
 export function obtenerSesiones() {
-  return leer(CLAVE_SESIONES, seed.sesiones);
-}
-
-// Devuelven false si el navegador no permitió guardar.
-export function guardarSesiones(sesiones) {
-  return escribir(CLAVE_SESIONES, sesiones);
-}
-
-export function obtenerPrograma() {
-  return leer(CLAVE_PROGRAMA, seed.programa);
-}
-
-export function guardarPrograma(programa) {
-  return escribir(CLAVE_PROGRAMA, programa);
-}
-
-export function obtenerEjes() {
-  return [...new Set(seed.trabajos.map((t) => t.eje))].sort();
-}
-
-// Los moderadores se eligen entre los revisores de la edición.
-export function obtenerModeradores() {
-  return seed.revisores.map((r) => r.nombre);
+  return apiRequest('/sesiones');
 }
 
 // Trabajos con dictamen de aceptación publicado (HU-5): los únicos que entran al programa.
-// Incluye las decisiones que el comité registra en el navegador, no solo las del seed.
 export function obtenerTrabajosAceptados() {
-  const aceptados = leer(CLAVE_DICTAMENES, seed.dictamenes)
-    .filter((d) => d.estado !== 'borrador')
-    .filter((d) => d.decision === 'aceptado' || d.decision === 'aceptado_con_observaciones')
-    .map((d) => d.trabajoId);
-  return seed.trabajos.filter((t) => aceptados.includes(t.id));
+  return apiRequest('/trabajos/aceptados');
 }
+
+export function obtenerTrabajos() {
+  return apiRequest('/trabajos');
+}
+
+// Los moderadores se sugieren entre los revisores de la edición.
+export function obtenerRevisores() {
+  return apiRequest('/revisores');
+}
+
+// ---- Escritura (solo comité) ----
+
+export function crearSesion(sesion) {
+  return apiRequest('/sesiones', comoComite({ method: 'POST', body: sesion }));
+}
+
+export function actualizarSesion(id, sesion) {
+  return apiRequest(`/sesiones/${id}`, comoComite({ method: 'PUT', body: sesion }));
+}
+
+export function eliminarSesion(id) {
+  return apiRequest(`/sesiones/${id}`, comoComite({ method: 'DELETE' }));
+}
+
+// El orden del arreglo es el orden de exposición.
+export function guardarTrabajosDeSesion(id, trabajos) {
+  return apiRequest(`/sesiones/${id}/trabajos`, comoComite({ method: 'PUT', body: { trabajos } }));
+}
+
+export function cambiarPublicacion(publicado) {
+  return apiRequest('/programa', comoComite({ method: 'PATCH', body: { publicado } }));
+}
+
+// Mensaje claro para los errores de permisos; el resto viene del backend.
+export function mensajeDeError(error) {
+  if (error.status === 401) return 'Su sesión venció o no ha iniciado sesión. Inicie sesión con una cuenta del comité.';
+  if (error.status === 403) return 'Solo una cuenta del comité puede hacer este cambio.';
+  return error.message;
+}
+
+// ---- Cálculos de horario y formato ----
 
 export function aMinutos(hora) {
   const [h, m] = hora.split(':').map(Number);
@@ -98,8 +95,9 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
   'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 // "12 y 13 de noviembre de 2026" (los días del congreso están en el mismo mes).
-export function textoDiasCongreso() {
-  const partes = DIAS_CONGRESO.map((f) => f.split('-').map(Number));
+export function textoDiasCongreso(diasCongreso) {
+  if (!diasCongreso?.length) return '';
+  const partes = diasCongreso.map((f) => f.split('-').map(Number));
   const [anio, mes] = partes[0];
   const dias = partes.map(([, , d]) => d);
   const lista = dias.length > 1 ? `${dias.slice(0, -1).join(', ')} y ${dias.at(-1)}` : `${dias[0]}`;
@@ -127,7 +125,7 @@ function normalizarNombre(texto) {
 }
 
 // Presentaciones del participante: trabajos aceptados donde figura como autor o coautor
-// y que ya están en una sesión. El seed no guarda el id del autor, por eso se compara
+// y que ya están en una sesión. El Trabajo aún no guarda el id del autor, por eso se compara
 // el nombre completo con el de la cuenta (pendiente de la entidad Trabajo en el contrato).
 export function presentacionesDe(participante, sesiones, trabajosAceptados) {
   const nombre = normalizarNombre(`${participante?.nombres ?? ''} ${participante?.apellidos ?? ''}`);

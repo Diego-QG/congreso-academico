@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3005';
 
 export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   const headers = new Headers({
@@ -13,16 +13,30 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body)
-  });
-  const data = await response.json();
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  } catch {
+    throw new Error('No se pudo conectar con el servidor. Revise su conexión e intente de nuevo.');
+  }
+
+  // Si el servidor responde algo que no es JSON (por ejemplo, una página de error), no se rompe.
+  const texto = await response.text();
+  let data = null;
+  try {
+    data = texto ? JSON.parse(texto) : null;
+  } catch {
+    // respuesta sin JSON: se usa el mensaje genérico de abajo
+  }
 
   if (!response.ok) {
-    const error = new Error(data.error || 'No se pudo completar la solicitud.');
-    error.code = data.code;
+    const error = new Error(data?.error || 'No se pudo completar la solicitud.');
+    error.code = data?.code;
+    error.status = response.status;
     throw error;
   }
 
