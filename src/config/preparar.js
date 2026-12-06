@@ -7,6 +7,8 @@ import '../models/edicion.js';
 import '../models/ejeTematico.js';
 import '../models/tipoTrabajo.js';
 import '../models/criterioEvaluacion.js';
+import { Trabajo, Dictamen, Revisor, Sesion, SesionTrabajo, Programa } from '../models/relaciones.js';
+import datosPrograma from '../data/datos-programa.json' with { type: 'json' };
 
 // Crea las tablas que falten y, la primera vez, carga las asignaciones de ejemplo.
 export async function prepararBaseDeDatos({ borrar = false } = {}) {
@@ -15,5 +17,29 @@ export async function prepararBaseDeDatos({ borrar = false } = {}) {
   const hayDatos = await Asignacion.count() > 0 || await HistorialAsignacion.count() > 0;
   if (!hayDatos) {
     await Asignacion.bulkCreate(datos.asignaciones, { ignoreDuplicates: true });
+  }
+
+  await cargarDatosPrograma();
+}
+
+// HU-6: la primera vez carga trabajos, revisores, dictámenes, sesiones y el programa.
+async function cargarDatosPrograma() {
+  if (await Trabajo.count() === 0) {
+    await Trabajo.bulkCreate(datos.trabajos, { ignoreDuplicates: true });
+  }
+  if (await Revisor.count() === 0) {
+    await Revisor.bulkCreate(datos.revisores, { ignoreDuplicates: true });
+  }
+  if (await Dictamen.count() === 0) {
+    await Dictamen.bulkCreate(datosPrograma.dictamenes, { ignoreDuplicates: true });
+  }
+  if (await Programa.count() === 0) {
+    await Programa.create(datosPrograma.programa);
+    for (const { trabajos, ...sesion } of datosPrograma.sesiones) {
+      const creada = await Sesion.create(sesion);
+      await SesionTrabajo.bulkCreate(
+        trabajos.map((trabajoId, posicion) => ({ sesionId: creada.id, trabajoId, posicion }))
+      );
+    }
   }
 }

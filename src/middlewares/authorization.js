@@ -8,7 +8,7 @@ export async function soloComite(req, res, next) {
   if (usuario?.rolParticipacion !== 'comite') {
     return res.status(403).json({
       code: 'FORBIDDEN',
-      error: 'Solo el comité puede gestionar las asignaciones.'
+      error: 'Solo el comité puede realizar esta acción.'
     });
   }
   return next();
