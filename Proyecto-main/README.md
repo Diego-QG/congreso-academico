@@ -15,7 +15,7 @@ Para usar las funciones de cuenta, ejecuta ambos proyectos en terminales separad
 npm run dev
 ```
 
-Debe quedar disponible en `http://localhost:3000`. Después inicia el frontend:
+Debe quedar disponible en `http://localhost:3005`. Después inicia el frontend:
 
 ```bash
 cd frontend
@@ -23,8 +23,12 @@ npm install
 npm run dev
 ```
 
-La HU-1 usa el backend para registrar e iniciar sesión, guardar el perfil y gestionar contraseñas. La URL de la API predeterminada es `http://localhost:3000/api`; puede cambiarse con `VITE_API_BASE_URL`.
-Las demás historias todavía pueden usar datos de demostración del frontend.
+La URL de la API predeterminada es `http://localhost:3005`; puede cambiarse con `VITE_API_BASE_URL`
+(ver `frontend/.env.example`). En Vercel, esa variable se configura en el proyecto del frontend.
+
+Usan el backend la HU-1 (cuenta) y la HU-6 (programa: sesiones, asignación de trabajos,
+publicación, programa público y «Mi presentación»). Las demás historias todavía pueden usar
+datos de demostración del frontend.
 
 En desarrollo, el enlace para recuperar la contraseña aparece en la terminal del backend; no se envía un correo real. Los botones «Entrar como comité» y «Entrar como revisor» son accesos locales de demostración para otras historias, no cuentas reales ni accesos de producción.
 

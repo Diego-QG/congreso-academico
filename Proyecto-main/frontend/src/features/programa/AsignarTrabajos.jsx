@@ -10,12 +10,26 @@ import {
   formatearFecha,
   horaDeTrabajo,
 } from './programaServicio';
+import EstadoCarga from './EstadoCarga';
 import './AsignarTrabajos.css';
 
 export default function AsignarTrabajos() {
   const { sesionId } = useParams();
-  const { sesiones } = usePrograma();
-  const sesion = sesiones.find((s) => s.id === sesionId);
+  const { sesiones, cargando, error } = usePrograma();
+
+  if (cargando || error) {
+    return (
+      <section className="asignar">
+        <p className="asignar-migas">
+          <Link to="/comite/programa">Sesiones del congreso</Link>
+        </p>
+        <EstadoCarga />
+      </section>
+    );
+  }
+
+  // El id de la URL es texto; el de la base de datos, número.
+  const sesion = sesiones.find((s) => String(s.id) === sesionId);
 
   if (!sesion) {
     return (
@@ -39,6 +53,7 @@ function Asignacion({ sesion }) {
   // Lista en edición: solo se guarda al pulsar «Guardar sesión».
   const [lista, setLista] = useState(() => sesion.trabajos.filter((id) => aceptadoPorId.has(id)));
   const [mensaje, setMensaje] = useState(null);
+  const [guardando, setGuardando] = useState(false);
 
   const capacidad = capacidadDeSesion(sesion);
   const llena = lista.length >= capacidad;
@@ -70,12 +85,14 @@ function Asignacion({ sesion }) {
     setMensaje(null);
   }
 
-  function guardar() {
-    const ok = guardarTrabajosDeSesion(sesion.id, lista);
+  async function guardar() {
+    setGuardando(true);
+    const resultado = await guardarTrabajosDeSesion(sesion.id, lista);
+    setGuardando(false);
     setMensaje(
-      ok
+      resultado.ok
         ? { tipo: 'exito', texto: `Se guardó la sesión con ${lista.length} ${lista.length === 1 ? 'trabajo' : 'trabajos'}.` }
-        : { tipo: 'error', texto: 'No se pudo guardar en este navegador. Intente de nuevo.' },
+        : { tipo: 'error', texto: resultado.error },
     );
   }
 
@@ -97,8 +114,8 @@ function Asignacion({ sesion }) {
         </div>
         <div className="asignar-acciones">
           {sinGuardar && <span className="insignia insignia-aviso">Cambios sin guardar</span>}
-          <button type="button" className="boton-primario" onClick={guardar} disabled={!sinGuardar}>
-            Guardar sesión
+          <button type="button" className="boton-primario" onClick={guardar} disabled={!sinGuardar || guardando}>
+            {guardando ? 'Guardando…' : 'Guardar sesión'}
           </button>
         </div>
       </header>

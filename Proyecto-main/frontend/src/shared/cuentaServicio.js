@@ -11,7 +11,7 @@ function readStoredValue(key) {
   return window.sessionStorage.getItem(key) || window.localStorage.getItem(key);
 }
 
-function getAccessToken() {
+export function getAccessToken() {
   return readStoredValue(TOKEN_KEY);
 }
 

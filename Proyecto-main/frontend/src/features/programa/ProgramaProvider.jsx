@@ -1,62 +1,105 @@
-import { useState } from 'react';
-import {
-  obtenerSesiones,
-  guardarSesiones,
-  obtenerPrograma,
-  guardarPrograma,
-  obtenerTrabajosAceptados,
-} from './programaServicio';
+import { useCallback, useEffect, useState } from 'react';
+import * as servicio from './programaServicio';
 import { ProgramaContexto } from './programaContexto';
 
-export default function ProgramaProvider({ children }) {
-  const [sesiones, setSesiones] = useState(obtenerSesiones);
-  const [programa, setPrograma] = useState(obtenerPrograma);
-  // Se lee en cada render para ver al momento los dictámenes nuevos del comité.
-  const trabajosAceptados = obtenerTrabajosAceptados();
+// Valor mientras carga: las pantallas pueden leer programa.publicado sin romperse.
+const PROGRAMA_VACIO = { publicado: false, fechaPublicacion: null, dias: [], salas: [], jornadaInicio: '08:00', jornadaFin: '19:00' };
 
-  // Cada operación devuelve true si se guardó, para avisar el resultado en pantalla.
-  function actualizarSesiones(nuevas) {
-    setSesiones(nuevas);
-    return guardarSesiones(nuevas);
+export default function ProgramaProvider({ children }) {
+  const [sesiones, setSesiones] = useState([]);
+  const [programa, setPrograma] = useState(PROGRAMA_VACIO);
+  const [trabajosAceptados, setTrabajosAceptados] = useState([]);
+  const [ejes, setEjes] = useState([]);
+  const [moderadores, setModeradores] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Trae todo del API en paralelo. Se vuelve a llamar con «Reintentar».
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    setError(null);
+    try {
+      const [programaApi, sesionesApi, aceptadosApi, trabajosApi, revisoresApi] = await Promise.all([
+        servicio.obtenerPrograma(),
+        servicio.obtenerSesiones(),
+        servicio.obtenerTrabajosAceptados(),
+        servicio.obtenerTrabajos(),
+        servicio.obtenerRevisores(),
+      ]);
+      setPrograma(programaApi);
+      setSesiones(sesionesApi);
+      setTrabajosAceptados(aceptadosApi);
+      setEjes([...new Set(trabajosApi.map((t) => t.eje))].sort());
+      setModeradores(revisoresApi.map((r) => r.nombre));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos del API
+    cargar();
+  }, [cargar]);
+
+  // Cada operación devuelve { ok: true } o { ok: false, error } para avisar en pantalla.
+  async function ejecutar(operacion) {
+    try {
+      await operacion();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: servicio.mensajeDeError(e) };
+    }
   }
 
-  // Siguiente id con el formato del contrato: S1, S2…
-  function siguienteId() {
-    const numeros = sesiones.map((s) => Number(s.id.slice(1)) || 0);
-    return 'S' + (Math.max(0, ...numeros) + 1);
+  function reemplazar(sesion) {
+    setSesiones((actuales) => actuales.map((s) => (s.id === sesion.id ? sesion : s)));
   }
 
   function guardarSesion(sesion) {
-    if (sesion.id) {
-      return actualizarSesiones(sesiones.map((s) => (s.id === sesion.id ? sesion : s)));
-    }
-    return actualizarSesiones([...sesiones, { ...sesion, id: siguienteId(), trabajos: [] }]);
+    const { id, nombre, eje, fecha, horaInicio, horaFin, sala, moderador } = sesion;
+    const datos = { nombre, eje, fecha, horaInicio, horaFin, sala, moderador };
+    return ejecutar(async () => {
+      if (id) {
+        reemplazar(await servicio.actualizarSesion(id, datos));
+      } else {
+        const creada = await servicio.crearSesion(datos);
+        setSesiones((actuales) => [...actuales, creada]);
+      }
+    });
   }
 
   function eliminarSesion(sesionId) {
-    return actualizarSesiones(sesiones.filter((s) => s.id !== sesionId));
+    return ejecutar(async () => {
+      await servicio.eliminarSesion(sesionId);
+      setSesiones((actuales) => actuales.filter((s) => s.id !== sesionId));
+    });
   }
 
   // Guarda la lista de trabajos de una sesión; su orden es el orden de exposición.
   function guardarTrabajosDeSesion(sesionId, trabajos) {
-    return actualizarSesiones(sesiones.map((s) => (s.id === sesionId ? { ...s, trabajos } : s)));
+    return ejecutar(async () => {
+      reemplazar(await servicio.guardarTrabajosDeSesion(sesionId, trabajos));
+    });
   }
 
-  // Al publicar se registra la fecha (AAAA-MM-DD, hora local).
+  // El backend registra la fecha de publicación.
   function cambiarPublicacion(publicado) {
-    const hoy = new Date();
-    const fecha = [hoy.getFullYear(), hoy.getMonth() + 1, hoy.getDate()]
-      .map((n) => String(n).padStart(2, '0'))
-      .join('-');
-    const nuevo = { ...programa, publicado, fechaPublicacion: publicado ? fecha : programa.fechaPublicacion };
-    setPrograma(nuevo);
-    return guardarPrograma(nuevo);
+    return ejecutar(async () => {
+      setPrograma(await servicio.cambiarPublicacion(publicado));
+    });
   }
 
   const valor = {
     sesiones,
     programa,
     trabajosAceptados,
+    ejes,
+    moderadores,
+    cargando,
+    error,
+    recargar: cargar,
     guardarSesion,
     eliminarSesion,
     guardarTrabajosDeSesion,

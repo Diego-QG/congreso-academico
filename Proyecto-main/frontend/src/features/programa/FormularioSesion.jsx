@@ -1,14 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { DIAS_CONGRESO, SALAS, formatearFecha, nombreDelDia, obtenerEjes, obtenerModeradores } from './programaServicio';
+import { formatearFecha, nombreDelDia } from './programaServicio';
+import { usePrograma } from './programaContexto';
 import { validarSesion } from './validaciones';
-
-const EJES = obtenerEjes();
-const MODERADORES = obtenerModeradores();
 
 const VACIA = {
   nombre: '',
   eje: '',
-  fecha: DIAS_CONGRESO[0],
+  fecha: '',
   horaInicio: '',
   horaFin: '',
   sala: '',
@@ -16,8 +14,11 @@ const VACIA = {
 };
 
 export default function FormularioSesion({ sesion, otrasSesiones, onGuardar, onCerrar }) {
-  const [datos, setDatos] = useState(sesion ?? VACIA);
+  // Ejes, moderadores, días y salas vienen del API a través del contexto.
+  const { ejes, moderadores, programa } = usePrograma();
+  const [datos, setDatos] = useState(sesion ?? { ...VACIA, fecha: programa.dias[0] ?? '' });
   const [errores, setErrores] = useState({});
+  const [guardando, setGuardando] = useState(false);
   const ventanaRef = useRef(null);
   const cerrarRef = useRef(onCerrar);
   const id = useId();
@@ -50,17 +51,26 @@ export default function FormularioSesion({ sesion, otrasSesiones, onGuardar, onC
   function cambiar(e) {
     const { name, value } = e.target;
     setDatos((d) => ({ ...d, [name]: value }));
-    if (errores[name] || (errores.horario && ['horaInicio', 'horaFin', 'sala', 'fecha'].includes(name))) {
-      setErrores((er) => ({ ...er, [name]: undefined, horario: undefined }));
+    if (errores[name] || errores.general || (errores.horario && ['horaInicio', 'horaFin', 'sala', 'fecha'].includes(name))) {
+      setErrores((er) => ({ ...er, [name]: undefined, horario: undefined, general: undefined }));
     }
   }
 
-  function enviar(e) {
+  // Primero valida en el navegador; luego el backend vuelve a validar y guarda.
+  async function enviar(e) {
     e.preventDefault();
+    if (guardando) return;
     const limpia = { ...datos, nombre: datos.nombre.trim(), moderador: datos.moderador.trim() };
     const encontrados = validarSesion(limpia, otrasSesiones);
     setErrores(encontrados);
-    if (Object.keys(encontrados).length === 0) onGuardar(limpia);
+    if (Object.keys(encontrados).length > 0) return;
+
+    setGuardando(true);
+    const resultado = await onGuardar(limpia);
+    if (!resultado.ok) {
+      setErrores({ general: resultado.error });
+      setGuardando(false);
+    }
   }
 
   // Props comunes de cada campo: enlazan el mensaje de error para lectores de pantalla.
@@ -100,7 +110,7 @@ export default function FormularioSesion({ sesion, otrasSesiones, onGuardar, onC
             <label htmlFor={`${id}-eje`}>Eje temático</label>
             <select {...campo('eje')}>
               <option value="">Elija un eje</option>
-              {EJES.map((e) => <option key={e}>{e}</option>)}
+              {ejes.map((e) => <option key={e}>{e}</option>)}
             </select>
             {error('eje')}
           </div>
@@ -108,7 +118,7 @@ export default function FormularioSesion({ sesion, otrasSesiones, onGuardar, onC
           <div className="armado-form-campo">
             <label htmlFor={`${id}-fecha`}>Fecha</label>
             <select {...campo('fecha')}>
-              {DIAS_CONGRESO.map((d) => (
+              {programa.dias.map((d) => (
                 <option key={d} value={d}>{nombreDelDia(d)} {formatearFecha(d)}</option>
               ))}
             </select>
@@ -119,7 +129,7 @@ export default function FormularioSesion({ sesion, otrasSesiones, onGuardar, onC
             <label htmlFor={`${id}-sala`}>Sala</label>
             <select {...campo('sala')}>
               <option value="">Elija una sala</option>
-              {SALAS.map((s) => <option key={s}>{s}</option>)}
+              {programa.salas.map((s) => <option key={s}>{s}</option>)}
             </select>
             {error('sala')}
           </div>
@@ -151,14 +161,22 @@ export default function FormularioSesion({ sesion, otrasSesiones, onGuardar, onC
             <label htmlFor={`${id}-moderador`}>Moderador</label>
             <input type="text" list={`${id}-moderadores`} maxLength={80} {...campo('moderador')} />
             <datalist id={`${id}-moderadores`}>
-              {MODERADORES.map((m) => <option key={m} value={m} />)}
+              {moderadores.map((m) => <option key={m} value={m} />)}
             </datalist>
             {error('moderador')}
           </div>
 
+          {errores.general && (
+            <div className="armado-form-ancho" role="alert">
+              <span className="armado-form-error">{errores.general}</span>
+            </div>
+          )}
+
           <div className="armado-form-acciones armado-form-ancho">
             <button type="button" className="boton-secundario" onClick={onCerrar}>Cancelar</button>
-            <button type="submit" className="boton-primario">{sesion ? 'Guardar cambios' : 'Crear sesión'}</button>
+            <button type="submit" className="boton-primario" disabled={guardando}>
+              {guardando ? 'Guardando…' : sesion ? 'Guardar cambios' : 'Crear sesión'}
+            </button>
           </div>
         </form>
       </div>

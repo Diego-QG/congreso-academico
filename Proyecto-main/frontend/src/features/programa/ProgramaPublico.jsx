@@ -9,6 +9,7 @@ import {
   nombreDelDia,
 } from './programaServicio';
 import ilustracionPendiente from '../../assets/ilustraciones/programa-pendiente.svg';
+import EstadoCarga from './EstadoCarga';
 import './ProgramaPublico.css';
 
 const TODOS = '';
@@ -18,14 +19,25 @@ function unicos(lista) {
 }
 
 export default function ProgramaPublico() {
-  const { sesiones, programa, trabajosAceptados } = usePrograma();
+  const { sesiones, programa, trabajosAceptados, cargando, error } = usePrograma();
   const dias = unicos(sesiones.map((s) => s.fecha));
   const ejes = unicos(sesiones.map((s) => s.eje));
   const salas = unicos(sesiones.map((s) => s.sala));
 
-  const [dia, setDia] = useState(dias[0]);
+  // Las sesiones llegan después del primer render: si el día elegido no existe, se usa el primero.
+  const [diaElegido, setDia] = useState(null);
+  const dia = dias.includes(diaElegido) ? diaElegido : dias[0];
   const [eje, setEje] = useState(TODOS);
   const [sala, setSala] = useState(TODOS);
+
+  if (cargando || error) {
+    return (
+      <section className="programa">
+        <h1 className="programa-titulo">Programa del congreso</h1>
+        <EstadoCarga />
+      </section>
+    );
+  }
 
   if (!programa.publicado || sesiones.length === 0) {
     return (

@@ -11,10 +11,23 @@ import {
   nombreDelDia,
   presentacionesDe,
 } from './programaServicio';
+import EstadoCarga from './EstadoCarga';
 import './MiPresentacion.css';
 
 export default function MiPresentacion() {
-  const { sesiones, programa, trabajosAceptados } = usePrograma();
+  const { sesiones, programa, trabajosAceptados, cargando, error } = usePrograma();
+
+  if (cargando || error) {
+    return (
+      <section className="mi-presentacion">
+        <header className="mi-presentacion-cabecera">
+          <h1>Mi presentación</h1>
+        </header>
+        <EstadoCarga />
+      </section>
+    );
+  }
+
   const { aceptados, presentaciones } = presentacionesDe(getCurrentParticipant(), sesiones, trabajosAceptados);
 
   // Solo se muestra con trabajo aceptado, sesión asignada y programa publicado.
