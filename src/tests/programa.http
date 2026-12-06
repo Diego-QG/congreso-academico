@@ -1,0 +1,78 @@
+# Pruebas de la HU-6 (extensión REST Client de VS Code).
+# Para probar el API desplegado, cambie @api por la URL de Vercel.
+@api = http://localhost:3005
+
+### Iniciar sesión como comité (copie el token de la respuesta en @token)
+POST {{api}}/usuarios/login
+Content-Type: application/json
+
+{
+  "email": "comite@aloe.ulima.edu.pe",
+  "password": "SU_CONTRASEÑA"
+}
+
+###
+@token = PEGUE_AQUI_EL_TOKEN
+
+### Programa (estado y configuración)
+GET {{api}}/programa
+
+### Publicar o retirar el programa
+PATCH {{api}}/programa
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "publicado": true }
+
+### Trabajos aceptados (los únicos que entran a una sesión)
+GET {{api}}/trabajos/aceptados
+
+### Revisores (moderadores sugeridos)
+GET {{api}}/revisores
+
+### Listar sesiones
+GET {{api}}/sesiones
+
+### Una sesión
+GET {{api}}/sesiones/2
+
+### Crear sesión
+POST {{api}}/sesiones
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "nombre": "Ingeniería de software",
+  "eje": "Ingeniería de software",
+  "fecha": "2026-11-12",
+  "horaInicio": "14:00",
+  "horaFin": "15:00",
+  "sala": "C-305",
+  "moderador": "Mg. Luis Ramírez Cárdenas"
+}
+
+### Editar sesión
+PUT {{api}}/sesiones/5
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "nombre": "Ingeniería de software aplicada",
+  "eje": "Ingeniería de software",
+  "fecha": "2026-11-12",
+  "horaInicio": "14:00",
+  "horaFin": "15:20",
+  "sala": "C-305",
+  "moderador": "Mg. Luis Ramírez Cárdenas"
+}
+
+### Guardar los trabajos de una sesión (el orden es el de exposición)
+PUT {{api}}/sesiones/2/trabajos
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "trabajos": ["T051"] }
+
+### Eliminar sesión
+DELETE {{api}}/sesiones/5
+Authorization: Bearer {{token}}

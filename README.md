@@ -96,3 +96,33 @@ UPDATE usuarios SET rol_participacion = 'comite' WHERE email = 'correo@aloe.ulim
 ```
 
 Después cierre sesión y vuelva a entrar.
+
+## HU-6 · Programa del congreso
+
+Lectura pública (la usan el programa público y «Mi presentación»); escritura solo **comité**.
+
+| Método y ruta | Sesión | Función |
+| --- | --- | --- |
+| `GET /programa` | No | Estado (`publicado`, `fechaPublicacion`) y configuración: días del congreso, salas y jornada |
+| `PATCH /programa` | Comité | Publica o retira el programa (`{ "publicado": true }`). No publica si no hay sesiones o hay cruces de sala |
+| `GET /sesiones` · `GET /sesiones/:id` | No | Sesiones con sus trabajos en orden de exposición |
+| `POST /sesiones` | Comité | Crea una sesión |
+| `PUT /sesiones/:id` | Comité | Edita una sesión |
+| `DELETE /sesiones/:id` | Comité | Elimina la sesión; sus trabajos quedan sin sesión |
+| `PUT /sesiones/:id/trabajos` | Comité | Guarda la lista de trabajos (`{ "trabajos": ["T051"] }`); el orden es el de exposición |
+| `GET /trabajos` · `GET /trabajos/aceptados` · `GET /trabajos/:id` | No | Trabajos (HU-3, por ahora solo lectura) |
+| `GET /dictamenes` | No | Dictámenes (HU-5, por ahora solo lectura) |
+| `GET /revisores` | No | Revisores (moderadores sugeridos) |
+
+Reglas que valida el servidor: días y salas del programa, hora de fin posterior a la de inicio,
+20 minutos por trabajo (capacidad de la sesión), sin cruces de sala, solo trabajos con dictamen
+`aceptado` o `aceptado_con_observaciones`, y un trabajo en una sola sesión.
+
+Tablas: `programa`, `sesiones`, `sesion_trabajos` (sesión N — M trabajo, con `posicion`),
+`trabajos`, `dictamenes` (trabajo 1 — 1 dictamen) y `revisores`. Las relaciones están en
+`src/models/relaciones.js`. La primera vez se cargan con `datos-iniciales.json` (trabajos y
+revisores, los mismos de la HU-4) y `datos-programa.json` (programa, sesiones y dictámenes).
+Las tablas `trabajos`, `dictamenes` y `revisores` son la base para la HU-3, la HU-5 y la HU-4:
+cada responsable puede agregar sus rutas de escritura sobre ellas.
+
+Pruebas en `src/tests/programa.http`.
