@@ -1,10 +1,10 @@
 import app from './app.js';
-import sequelize from './src/config/database.js';
+import { prepararBaseDeDatos } from './src/config/preparar.js';
 
 async function main() {
   try {
     // "npm run init" borra y vuelve a crear las tablas.
-    await sequelize.sync({ force: process.argv[2] === 'init' });
+    await prepararBaseDeDatos({ borrar: process.argv[2] === 'init' });
 
     const PORT = process.env.PORT || 3005;
 

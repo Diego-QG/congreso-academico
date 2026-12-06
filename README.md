@@ -71,3 +71,28 @@ Pruebas en `src/tests/usuarios.http`.
 
 Las tablas se crean con la primera petición al API (abre su URL una vez). `sync()` crea las
 tablas que faltan, pero no modifica columnas de tablas existentes.
+
+## HU-4 · Asignación de revisiones
+
+Todas las rutas piden sesión de una cuenta **comité**.
+
+| Ruta | Función |
+| --- | --- |
+| `GET /asignaciones` | Lista las asignaciones |
+| `GET /asignaciones/historial` | Historial de cambios |
+| `POST /asignaciones` | Asigna revisores a uno o varios trabajos |
+| `PUT /asignaciones/:id/reasignar` | Cambia de revisor |
+| `DELETE /asignaciones/:id` | Retira al revisor, con motivo |
+
+La primera vez se cargan las asignaciones de `src/data/datos-iniciales.json`.
+
+### Crear una cuenta de comité
+
+El registro público no permite ese rol. Registre una cuenta normal y ejecute en el SQL Editor
+de Neon (o en pgAdmin), con su correo:
+
+```sql
+UPDATE usuarios SET rol_participacion = 'comite' WHERE email = 'correo@aloe.ulima.edu.pe';
+```
+
+Después cierre sesión y vuelva a entrar.

@@ -3,8 +3,9 @@ import express from 'express';
 import bodyParser from 'body-parser';
 import cors from 'cors';
 
-import sequelize from './src/config/database.js';
+import { prepararBaseDeDatos } from './src/config/preparar.js';
 import usuariosRouter from './src/routes/usuarios.routes.js';
+import asignacionesRouter from './src/routes/asignaciones.routes.js';
 import errorHandler from './src/middlewares/errorHandler.js';
 
 const app = express();
@@ -18,7 +19,7 @@ app.use(cors(origen ? { origin: origen } : undefined));
 // verifican aquí, una sola vez por instancia, antes de atender la petición.
 let baseLista;
 app.use(async (req, res, next) => {
-  baseLista ??= sequelize.sync().catch((error) => {
+  baseLista ??= prepararBaseDeDatos().catch((error) => {
     baseLista = undefined; // para reintentar en la siguiente petición
     throw error;
   });
@@ -31,6 +32,7 @@ app.get('/', (req, res) => {
 });
 
 app.use('/usuarios', usuariosRouter);
+app.use('/asignaciones', asignacionesRouter);
 app.use(errorHandler);
 
 export default app;
