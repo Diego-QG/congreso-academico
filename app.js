@@ -7,6 +7,7 @@ import { prepararBaseDeDatos } from './src/config/preparar.js';
 import usuariosRouter from './src/routes/usuarios.routes.js';
 import asignacionesRouter from './src/routes/asignaciones.routes.js';
 import errorHandler from './src/middlewares/errorHandler.js';
+import edicionRouter from './src/routes/edicionRoutes.js';
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.get('/', (req, res) => {
 
 app.use('/usuarios', usuariosRouter);
 app.use('/asignaciones', asignacionesRouter);
+app.use('/edicion', edicionRouter);
 app.use(errorHandler);
 
 export default app;
