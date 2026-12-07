@@ -1,0 +1,47 @@
+### Una revisión
+GET http://localhost:3005/revisiones/REV-A1
+
+### Bandeja del revisor R5
+GET http://localhost:3005/revisiones/revisor/R5
+
+### Guardar borrador (debe dar 200)
+PUT http://localhost:3005/revisiones/REV-A1
+Content-Type: application/json
+
+{
+  "puntajes": [
+    { "criterioId": 1, "puntaje": 15, "comentario": "Tema conocido." },
+    { "criterioId": 2, "puntaje": 12, "comentario": "" },
+    { "criterioId": 3, "puntaje": null, "comentario": "" },
+    { "criterioId": 4, "puntaje": null, "comentario": "" }
+  ],
+  "comentarioAutor": "Buen avance.",
+  "observacionComite": "",
+  "recomendacion": ""
+}
+
+### Puntaje fuera de rango (debe dar 400)
+PUT http://localhost:3005/revisiones/REV-A1
+Content-Type: application/json
+
+{
+  "puntajes": [
+    { "criterioId": 1, "puntaje": 25, "comentario": "" }
+  ]
+}
+
+### Revisión ya enviada (debe dar 409)
+PUT http://localhost:3005/revisiones/REV-A19
+Content-Type: application/json
+
+{
+  "puntajes": []
+}
+
+### Revisión que no existe (debe dar 404)
+PUT http://localhost:3005/revisiones/REV-X
+Content-Type: application/json
+
+{
+  "puntajes": []
+}

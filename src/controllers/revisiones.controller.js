@@ -1,4 +1,5 @@
 import repository from '../repositories/revisiones.repository.js';
+import service from '../services/revisiones.service.js';
 
 
 // GET /revisiones/:id
@@ -19,6 +20,12 @@ const findByRevisor = async (req, res) => {
   return res.status(200).json(revisiones);
 };
 
-const controller = { findOne, findByRevisor };
+// PUT /revisiones/:id -> guarda el borrador. Las reglas están en el servicio.
+const guardarBorrador = async (req, res) => {
+  const revision = await service.guardarBorrador(req.params.id, req.body);
+  return res.status(200).json(revision);
+};
+
+const controller = { findOne, findByRevisor, guardarBorrador };
 
 export default controller;
