@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  obtenerRevisiones,
-  guardarRevisiones,
-  obtenerDictamenes,
-  guardarDictamenes,
+  cargarRevisiones,
+  cargarDictamenes,
+  guardarRevisionEnApi,
+  guardarDictamenEnApi,
 } from './revisionesServicio';
 import { RevisionesContexto } from './revisionesContexto';
 
@@ -14,23 +14,40 @@ function reemplazarOAgregar(lista, elemento, campo) {
 }
 
 export default function RevisionesProvider({ children }) {
-  const [revisiones, setRevisiones] = useState(obtenerRevisiones);
-  const [dictamenes, setDictamenes] = useState(obtenerDictamenes);
+  const [revisiones, setRevisiones] = useState([]);
+  const [dictamenes, setDictamenes] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
 
-  function guardarRevision(revision) {
-    const nuevas = reemplazarOAgregar(revisiones, revision, 'id');
-    setRevisiones(nuevas);
-    guardarRevisiones(nuevas);
+  // Al abrir la aplicación, trae del backend las revisiones y los dictámenes.
+  useEffect(() => {
+    Promise.all([cargarRevisiones(), cargarDictamenes()])
+      .then(([listaRevisiones, listaDictamenes]) => {
+        setRevisiones(listaRevisiones);
+        setDictamenes(listaDictamenes);
+      })
+      .catch((error) => setErrorCarga(error.message))
+      .finally(() => setCargando(false));
+  }, []);
+
+  // Guarda en el backend y, si sale bien, actualiza la lista con lo que devolvió.
+  // Si falla, el error llega a la pantalla para que muestre el mensaje.
+  async function guardarRevision(revision) {
+    const guardada = await guardarRevisionEnApi(revision);
+    setRevisiones((lista) => reemplazarOAgregar(lista, guardada, 'id'));
+    return guardada;
   }
 
-  function guardarDictamen(dictamen) {
-    const nuevos = reemplazarOAgregar(dictamenes, dictamen, 'trabajoId');
-    setDictamenes(nuevos);
-    guardarDictamenes(nuevos);
+  async function guardarDictamen(dictamen) {
+    const guardado = await guardarDictamenEnApi(dictamen);
+    setDictamenes((lista) => reemplazarOAgregar(lista, guardado, 'trabajoId'));
+    return guardado;
   }
 
   return (
-    <RevisionesContexto.Provider value={{ revisiones, guardarRevision, dictamenes, guardarDictamen }}>
+    <RevisionesContexto.Provider
+      value={{ revisiones, guardarRevision, dictamenes, guardarDictamen, cargando, errorCarga }}
+    >
       {children}
     </RevisionesContexto.Provider>
   );
