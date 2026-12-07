@@ -13,6 +13,7 @@ import programaRouter from './src/routes/programa.routes.js';
 import trabajosRouter from './src/routes/trabajos.routes.js';
 import dictamenesRouter from './src/routes/dictamenes.routes.js';
 import revisoresRouter from './src/routes/revisores.routes.js';
+import revisionesRouter from './src/routes/revisiones.routes.js';
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use('/asignaciones', asignacionesRouter);
 app.use('/edicion', edicionRouter);
 app.use('/trabajos', trabajosRouter);
 app.use('/revisores', revisoresRouter);
+app.use('/revisiones', revisionesRouter);
 app.use('/dictamenes', dictamenesRouter);
 app.use('/sesiones', sesionesRouter);
 app.use('/programa', programaRouter);
