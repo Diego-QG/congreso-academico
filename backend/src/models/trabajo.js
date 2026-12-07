@@ -60,6 +60,11 @@ const Trabajo = sequelize.define('Trabajo', {
     type: DataTypes.JSON,
     allowNull: false,
     defaultValue: []
+  },
+  // Correo del autor de correspondencia (el autor principal o un coautor)
+  autorCorrespondencia: {
+    type: DataTypes.STRING(255),
+    allowNull: true
   }
 }, {
   tableName: 'trabajos',

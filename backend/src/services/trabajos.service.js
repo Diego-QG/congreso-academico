@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import * as trabajosRepositorio from '../repositories/trabajos.repository.js';
 import * as usuariosRepositorio from '../repositories/usuarios.repository.js';
 import { obtenerEdicionActual } from './edicionService.js';
@@ -34,7 +33,8 @@ function datosEditables(trabajo) {
     tipo: trabajo.tipo,
     palabrasClave: trabajo.palabrasClave,
     documentoUrl: trabajo.documentoUrl,
-    coautores: trabajo.coautores
+    coautores: trabajo.coautores,
+    autorCorrespondencia: trabajo.autorCorrespondencia
   };
 }
 
@@ -134,8 +134,11 @@ export async function crear(datos, usuarioId) {
     inst: usuario.institucion
   };
 
+  // Código correlativo (TRB-2026-064). Si dos envíos llegan a la vez y chocan,
+  // la restricción unique lo rechaza y se intenta con el número siguiente.
   for (let intento = 0; intento < 5; intento += 1) {
-    const sufijo = randomInt(0, 1_000_000_000).toString().padStart(9, '0');
+    const numero = await trabajosRepositorio.siguienteNumero(edicion.anio);
+    const sufijo = String(numero + intento).padStart(3, '0');
     try {
       const trabajo = await trabajosRepositorio.crear({
         ...campos,

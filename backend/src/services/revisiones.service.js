@@ -1,5 +1,12 @@
+import sequelize from '../config/database.js';
 import repository from '../repositories/revisiones.repository.js';
 import * as dictamenes from '../repositories/dictamenes.repository.js';
+import { Asignacion, Trabajo, Dictamen } from '../models/relaciones.js';
+
+// Fecha de hoy en Lima (AAAA-MM-DD); Vercel corre en UTC.
+function hoyEnLima() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date());
+}
 
 function crearError(statusCode, code, mensaje) {
   const error = new Error(mensaje);
@@ -66,8 +73,11 @@ async function enviar(id, datos) {
     throw crearError(400, 'INCOMPLETE', 'Falta elegir la recomendación.');
   }
 
-  const hoy = new Date().toISOString().slice(0, 10);
-  await repository.update({ estado: 'enviada', fechaEnvio: hoy }, id);
+  // La revisión enviada marca su asignación como entregada (la ve la HU-4).
+  await sequelize.transaction(async (transaction) => {
+    await revision.update({ estado: 'enviada', fechaEnvio: hoyEnLima() }, { transaction });
+    await Asignacion.update({ estado: 'entregada' }, { where: { id: revision.asignacionId }, transaction });
+  });
 
   return await repository.findOne(id);
 }
@@ -125,8 +135,16 @@ async function consolidado(trabajoId) {
 const DECISIONES = ['aceptado', 'rechazado'];
 
 // GET /revisiones/trabajo/:trabajoId/dictamen -> el dictamen del trabajo, si ya existe.
-async function obtenerDictamen(trabajoId) {
+// El comité ve cualquier dictamen; el autor, solo el de su trabajo y ya publicado.
+async function obtenerDictamen(trabajoId, { usuarioId, esComite } = {}) {
   const dictamen = await dictamenes.buscarPorTrabajo(trabajoId);
+  if (dictamen !== null && !esComite) {
+    const trabajo = await Trabajo.findByPk(trabajoId, { attributes: ['autorUsuarioId'] });
+    const esAutor = trabajo !== null && String(trabajo.autorUsuarioId) === String(usuarioId);
+    if (!esAutor || dictamen.estado !== 'publicado') {
+      throw crearError(404, 'NOT_FOUND', 'El trabajo ' + trabajoId + ' todavía no tiene dictamen publicado.');
+    }
+  }
   if (dictamen === null) {
     throw crearError(404, 'NOT_FOUND', 'El trabajo ' + trabajoId + ' todavía no tiene dictamen.');
   }
@@ -155,15 +173,23 @@ async function guardarDictamen(trabajoId, datos) {
     trabajoId: trabajoId,
     decision: datos.decision,
     retroalimentacion: datos.retroalimentacion.trim(),
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: hoyEnLima(),
     estado: datos.publicar === true ? 'publicado' : 'borrador'
   };
 
-  if (actual === null) {
-    await dictamenes.crear(nuevo);
-  } else {
-    await dictamenes.actualizar(nuevo, actual.id);
-  }
+  // Al publicar, el trabajo pasa a Aceptado o Rechazado en la misma transacción:
+  // así lo ven el autor (HU-3), las asignaciones (HU-4) y el programa (HU-6).
+  await sequelize.transaction(async (transaction) => {
+    if (actual === null) {
+      await Dictamen.create(nuevo, { transaction });
+    } else {
+      await Dictamen.update(nuevo, { where: { id: actual.id }, transaction });
+    }
+    if (nuevo.estado === 'publicado') {
+      const estadoTrabajo = nuevo.decision === 'rechazado' ? 'Rechazado' : 'Aceptado';
+      await Trabajo.update({ estado: estadoTrabajo }, { where: { id: trabajoId }, transaction });
+    }
+  });
   return await dictamenes.buscarPorTrabajo(trabajoId);
 }
 

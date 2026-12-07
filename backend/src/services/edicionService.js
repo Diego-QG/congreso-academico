@@ -1,16 +1,10 @@
+import datosEdicion from '../data/datos-edicion.json' with { type: 'json' };
 import * as repo from '../repositories/edicionRepository.js';
 import * as trabajosRepo from '../repositories/trabajos.repository.js';
+import Revision from '../models/revision.js';
 
-const EDICION_POR_DEFECTO = {
-  nombre: 'VIII Congreso Académico Estudiantil',
-  anio: '2026',
-  sede: 'Auditorio Central, Universidad de Lima — Santiago de Surco',
-  descripcion: '',
-  estado: 'En preparación',
-  fechaRecepcion: '2026-09-30', horaRecepcion: '23:59',
-  fechaRevision: '2026-10-20', horaRevision: '18:00',
-  fechaResultados: '2026-10-28', horaResultados: '12:00'
-};
+// Se usa solo si la tabla de ediciones está vacía (la misma edición que carga preparar.js).
+const EDICION_POR_DEFECTO = datosEdicion.edicion;
 
 const SIGUIENTE_ESTADO = {
   'En preparación': 'Recepción abierta',
@@ -235,6 +229,15 @@ async function exigirCriteriosEditables(clave, edicion) {
       'Los criterios no se pueden modificar una vez iniciada la revisión.'
     );
   }
+  // Las revisiones guardan sus puntajes por id de criterio: si ya existen,
+  // crear, cambiar o borrar un criterio dejaría puntajes desalineados.
+  if (clave === 'criterios' && (await Revision.count()) > 0) {
+    throw crearError(
+      409,
+      'CRITERIA_LOCKED',
+      'Los criterios no se pueden modificar porque ya hay revisiones registradas.'
+    );
+  }
 }
 
 export async function listarCatalogo(clave) {
@@ -275,6 +278,11 @@ export async function eliminarDeCatalogo(clave, id) {
   const registro = await e.repo.buscar(id, edicion.id);
   if (!registro) {
     throw crearError(404, 'NOT_FOUND', `No se encontró el ${e.etiqueta}.`);
+  }
+  // Un eje o un tipo que ya usan trabajos no se puede borrar: quedarían huérfanos.
+  const contar = { ejes: trabajosRepo.contarPorEje, tipos: trabajosRepo.contarPorTipo }[clave];
+  if (contar && (await contar(edicion.id, registro.nombre)) > 0) {
+    throw crearError(409, 'IN_USE', `No se puede eliminar el ${e.etiqueta}: hay trabajos registrados con él.`);
   }
   await registro.destroy();
   return { mensaje: 'Eliminado correctamente.' };
