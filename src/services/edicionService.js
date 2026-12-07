@@ -1,4 +1,5 @@
 import * as repo from '../repositories/edicionRepository.js';
+import * as trabajosRepo from '../repositories/trabajos.repository.js';
 
 const EDICION_POR_DEFECTO = {
   nombre: 'VIII Congreso Académico Estudiantil',
@@ -59,14 +60,21 @@ function serializarEdicion(e) {
   };
 }
 
-async function edicionActual() {
+export async function obtenerEdicionActual() {
   return repo.obtenerOCrearEdicion(EDICION_POR_DEFECTO);
+}
+
+async function ejesConConteo(listaEjes, edicionId) {
+  return Promise.all(listaEjes.map(async (eje) => ({
+    ...eje.toJSON(),
+    trabajos: await trabajosRepo.contarPorEje(edicionId, eje.nombre)
+  })));
 }
 
 /* ---------- Edición ---------- */
 
 export async function obtenerEdicionCompleta() {
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   const [listaEjes, listaTipos, listaCriterios] = await Promise.all([
     repo.ejes.listar(edicion.id),
     repo.tipos.listar(edicion.id),
@@ -75,7 +83,7 @@ export async function obtenerEdicionCompleta() {
 
   return {
     ...serializarEdicion(edicion),
-    ejes: listaEjes.map((x) => ({ ...x.toJSON(), trabajos: 0 })), // TODO HU-3
+    ejes: await ejesConConteo(listaEjes, edicion.id),
     tipos: listaTipos,
     criterios: listaCriterios
   };
@@ -95,13 +103,13 @@ export async function actualizarEdicion(datos) {
     throw crearError(400, 'INVALID_YEAR', 'El año no es válido.');
   }
 
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   await edicion.update({ nombre, anio, sede, descripcion });
   return serializarEdicion(edicion);
 }
 
 export async function avanzarEstado() {
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   const siguiente = SIGUIENTE_ESTADO[edicion.estado];
 
   if (!siguiente) {
@@ -130,7 +138,7 @@ export async function avanzarEstado() {
 /* ---------- Fechas límite ---------- */
 
 export async function obtenerFechas() {
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   return serializarEdicion(edicion).cronograma;
 }
 
@@ -155,7 +163,7 @@ export async function actualizarFechas(datos) {
     );
   }
 
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   await edicion.update({
     fechaRecepcion: datos.recepcion.fecha, horaRecepcion: datos.recepcion.hora,
     fechaRevision: datos.revision.fecha, horaRevision: datos.revision.hora,
@@ -230,17 +238,17 @@ async function exigirCriteriosEditables(clave, edicion) {
 }
 
 export async function listarCatalogo(clave) {
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   const lista = await entidad(clave).repo.listar(edicion.id);
   return clave === 'ejes'
-    ? lista.map((x) => ({ ...x.toJSON(), trabajos: 0 })) // TODO HU-3
+    ? ejesConConteo(lista, edicion.id)
     : lista;
 }
 
 export async function crearEnCatalogo(clave, datos) {
   exigirObjeto(datos);
   const e = entidad(clave);
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   await exigirCriteriosEditables(clave, edicion);
   return e.repo.crear({ ...e.limpiar(datos), edicionId: edicion.id });
 }
@@ -248,7 +256,7 @@ export async function crearEnCatalogo(clave, datos) {
 export async function actualizarEnCatalogo(clave, id, datos) {
   exigirObjeto(datos);
   const e = entidad(clave);
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   await exigirCriteriosEditables(clave, edicion);
 
   const registro = await e.repo.buscar(id, edicion.id);
@@ -261,7 +269,7 @@ export async function actualizarEnCatalogo(clave, id, datos) {
 
 export async function eliminarDeCatalogo(clave, id) {
   const e = entidad(clave);
-  const edicion = await edicionActual();
+  const edicion = await obtenerEdicionActual();
   await exigirCriteriosEditables(clave, edicion);
 
   const registro = await e.repo.buscar(id, edicion.id);

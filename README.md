@@ -54,6 +54,32 @@ Los mismos pasos de la práctica de clase. El ejemplo usa `revisiones`; cambia e
 
 Pruebas en `src/tests/usuarios.http`.
 
+## HU-3 · Envío de trabajos (Carlos)
+
+Las operaciones de autor requieren sesión y rol `autor` o `ambos`.
+
+| Método y ruta | Función |
+| --- | --- |
+| `POST /trabajos` | Crea un borrador ligado a la cuenta autenticada |
+| `GET /trabajos/mis-trabajos?estado=borrador` | Lista los trabajos propios; filtro opcional: `borrador`, `enviado`, `en_revision`, `aceptado` o `rechazado` |
+| `GET /trabajos/mis-trabajos/:id` | Consulta el detalle propio |
+| `PATCH /trabajos/:id` | Edita un borrador o enviado mientras la recepción esté abierta; editarlo lo devuelve a borrador |
+| `POST /trabajos/:id/enviar` | Valida y envía el trabajo |
+| `DELETE /trabajos/:id` | Retira el trabajo propio durante la recepción abierta |
+
+El cuerpo de creación y edición acepta `titulo`, `resumen`, `eje`, `tipo`,
+`palabrasClave` (lista de textos), `documentoUrl` (URL HTTP/HTTPS) y `coautores`
+(lista de `{ nombre, email, institucion }`). “Mis trabajos” también devuelve
+`recepcion.abierta`, `fechaLimite` y `horaLimite` para mostrar el aviso de cierre. Para
+enviar, título, resumen, eje, tipo, palabras clave y enlace deben estar completos; el eje
+debe pertenecer a la edición actual y el tipo debe estar admitido. El estado de revisión y
+el resultado publicado se reflejan desde la edición y el dictamen.
+
+Al iniciar la API, Sequelize sincroniza la tabla `trabajos` con el modelo HU-3, incluso si
+la tabla ya existía. La URL del documento se almacena como enlace; el API no sube archivos.
+
+Pruebas REST en `src/tests/trabajos.http`.
+
 ## Despliegue en Vercel con Neon
 
 1. **Base de datos:** Storage → Create Database → Neon, plan Free. Copia `DATABASE_URL`.
@@ -110,7 +136,7 @@ Lectura pública (la usan el programa público y «Mi presentación»); escritur
 | `PUT /sesiones/:id` | Comité | Edita una sesión |
 | `DELETE /sesiones/:id` | Comité | Elimina la sesión; sus trabajos quedan sin sesión |
 | `PUT /sesiones/:id/trabajos` | Comité | Guarda la lista de trabajos (`{ "trabajos": ["T051"] }`); el orden es el de exposición |
-| `GET /trabajos` · `GET /trabajos/aceptados` · `GET /trabajos/:id` | No | Trabajos (HU-3, por ahora solo lectura) |
+| `GET /trabajos` · `GET /trabajos/aceptados` · `GET /trabajos/:id` | No | Consulta pública; los borradores no se exponen |
 | `GET /dictamenes` | No | Dictámenes (HU-5, por ahora solo lectura) |
 | `GET /revisores` | No | Revisores (moderadores sugeridos) |
 
@@ -122,7 +148,7 @@ Tablas: `programa`, `sesiones`, `sesion_trabajos` (sesión N — M trabajo, con 
 `trabajos`, `dictamenes` (trabajo 1 — 1 dictamen) y `revisores`. Las relaciones están en
 `src/models/relaciones.js`. La primera vez se cargan con `datos-iniciales.json` (trabajos y
 revisores, los mismos de la HU-4) y `datos-programa.json` (programa, sesiones y dictámenes).
-Las tablas `trabajos`, `dictamenes` y `revisores` son la base para la HU-3, la HU-5 y la HU-4:
-cada responsable puede agregar sus rutas de escritura sobre ellas.
+Las tablas `trabajos`, `dictamenes` y `revisores` son compartidas por HU-3, HU-5 y HU-4:
+cada responsable mantiene sus rutas de escritura sobre ellas.
 
 Pruebas en `src/tests/programa.http`.

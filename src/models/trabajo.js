@@ -2,7 +2,6 @@ import { DataTypes } from 'sequelize';
 import sequelize from '../config/database.js';
 
 // HU-3 · Envío de trabajos (Carlos).
-// Por ahora el API solo los lee (la HU-6 los necesita para armar el programa).
 // El id conserva el formato del contrato de datos (T031, T042…) porque las
 // asignaciones y revisiones ya lo usan.
 const Trabajo = sequelize.define('Trabajo', {
@@ -17,26 +16,46 @@ const Trabajo = sequelize.define('Trabajo', {
   },
   titulo: {
     type: DataTypes.STRING(255),
-    allowNull: false
+    allowNull: true
+  },
+  resumen: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+  palabrasClave: {
+    type: DataTypes.JSON,
+    allowNull: false,
+    defaultValue: []
+  },
+  documentoUrl: {
+    type: DataTypes.TEXT,
+    allowNull: true
   },
   eje: {
-    type: DataTypes.STRING(100),
-    allowNull: false
+    type: DataTypes.STRING(150),
+    allowNull: true
   },
   tipo: {
-    type: DataTypes.STRING(50),
-    allowNull: false
+    type: DataTypes.STRING(100),
+    allowNull: true
   },
   estado: {
     type: DataTypes.STRING(30),
-    allowNull: false
+    allowNull: false,
+    defaultValue: 'Borrador'
   },
-  // { nombre, inst }
+  autorUsuarioId: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  edicionId: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   autor: {
     type: DataTypes.JSON,
     allowNull: false
   },
-  // [{ nombre, inst, revisorId? }]
   coautores: {
     type: DataTypes.JSON,
     allowNull: false,

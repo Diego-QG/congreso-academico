@@ -6,9 +6,19 @@ import Revisor from './revisor.js';
 import Sesion from './sesion.js';
 import SesionTrabajo from './sesionTrabajo.js';
 import Programa from './programa.js';
+import Usuario from './usuario.js';
+import Edicion from './edicion.js';
 
 // Trabajo 1 --- 1 Dictamen
 // Sesion  1 --- N SesionTrabajo N --- 1 Trabajo   (Sesion N --- M Trabajo)
+// Usuario 1 --- N Trabajo; Edicion 1 --- N Trabajo
+
+Usuario.hasMany(Trabajo, { foreignKey: 'autorUsuarioId', as: 'trabajos', onDelete: 'SET NULL' });
+
+Trabajo.belongsTo(Usuario, { foreignKey: 'autorUsuarioId', as: 'cuentaAutor', onDelete: 'SET NULL'});
+
+Edicion.hasMany(Trabajo, { foreignKey: 'edicionId', as: 'trabajos', onDelete: 'SET NULL'});
+Trabajo.belongsTo(Edicion, { foreignKey: 'edicionId', as: 'edicion', onDelete: 'SET NULL' });
 
 Trabajo.hasOne(Dictamen, { foreignKey: 'trabajoId', as: 'dictamen', onDelete: 'CASCADE' });
 Dictamen.belongsTo(Trabajo, { foreignKey: 'trabajoId' });
@@ -32,4 +42,4 @@ Trabajo.belongsToMany(Sesion, {
   as: 'sesiones'
 });
 
-export { Trabajo, Dictamen, Revisor, Sesion, SesionTrabajo, Programa };
+export { Trabajo, Dictamen, Revisor, Sesion, SesionTrabajo, Programa, Usuario, Edicion };
