@@ -2,10 +2,10 @@
 
 ## Estructura
 
-El frontend está en `frontend/`. El backend Express se desarrolla en un repositorio separado. Dentro del frontend:
+Este repositorio es el frontend. El backend Express está en un repositorio separado (`Backend-Proyecto`).
 
 ```
-frontend/src/
+src/
 ├── main.jsx                punto de entrada
 ├── App.jsx                 solo rutas
 ├── data/
