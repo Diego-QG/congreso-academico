@@ -5,7 +5,7 @@ import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import { aNumero, promedioPonderado } from '../../shared/puntajes';
 import { useRevisiones } from './revisionesContexto';
 import { diasHasta, formatoFecha, textoDias } from '../../shared/fechas';
-import { obtenerAsignacion, obtenerCriterios, obtenerTrabajo } from './revisionesServicio';
+import { obtenerAsignacion, obtenerCriterios, obtenerTrabajo, REVISOR_ACTUAL } from './revisionesServicio';
 import './FormularioEvaluacion.css';
 
 const RECOMENDACIONES = [
@@ -40,7 +40,8 @@ export default function FormularioEvaluacion() {
   const { asignacionId } = useParams();
   const asignacion = obtenerAsignacion(asignacionId);
 
-  if (!asignacion) {
+  // Solo se puede abrir una revisión asignada al propio revisor.
+  if (!asignacion || asignacion.revisorId !== REVISOR_ACTUAL) {
     return (
       <section className="evaluacion">
         <p className="evaluacion-vacia">

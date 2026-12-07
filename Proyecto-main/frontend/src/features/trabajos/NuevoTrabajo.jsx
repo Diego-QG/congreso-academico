@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { getCurrentParticipant } from '../../shared/cuentaServicio';
 import Coautores from './Coautores';
+import { leerBorrador } from './borrador';
 import './Trabajos.css';
 import './NuevoTrabajo.css';
 
@@ -17,10 +18,7 @@ export default function NuevoTrabajo() {
   const location = useLocation();
   const registration = getCurrentParticipant();
   const claveBorrador = `congreso.trabajo.borrador.${registration?.email || registration?.correo || 'autor'}`;
-  const [borradorGuardado, setBorradorGuardado] = useState(() => {
-    const borradorExistente = window.localStorage.getItem(claveBorrador);
-    return borradorExistente ? JSON.parse(borradorExistente) : null;
-  });
+  const [borradorGuardado, setBorradorGuardado] = useState(() => leerBorrador(claveBorrador));
   const quiereEditarBorrador = Boolean(location.state?.editarBorrador);
   const datosIniciales = quiereEditarBorrador ? borradorGuardado?.formulario : null;
   const [formulario, setFormulario] = useState({
@@ -499,10 +497,12 @@ export default function NuevoTrabajo() {
           </div>
 
           <aside className="nuevo-trabajo__paneles">
-            <section className="trabajos__panel nuevo-trabajo__panel nuevo-trabajo__panel--borrador" role="status">
-              <h2>Sus cambios no se han guardado</h2>
-              <p>Aún no se ha guardado este trabajo. Puede guardar el borrador y continuar editándolo antes del cierre de la recepción.</p>
-            </section>
+            {Object.keys(errores).length > 0 && (
+              <section className="trabajos__panel nuevo-trabajo__panel nuevo-trabajo__panel--borrador" role="status">
+                <h2>Sus cambios no se han guardado</h2>
+                <p>Aún no se ha guardado este trabajo. Puede guardar el borrador y continuar editándolo antes del cierre de la recepción.</p>
+              </section>
+            )}
             <section className="trabajos__panel nuevo-trabajo__panel">
               <h2>Requisitos del tipo elegido</h2>
               <p>Artículo completo · hasta 8 000 palabras · PDF con plantilla IEEE · admite hasta 4 coautores.</p>

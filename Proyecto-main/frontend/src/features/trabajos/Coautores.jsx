@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { getCurrentParticipant } from '../../shared/cuentaServicio';
+import { leerBorrador } from './borrador';
 import './Trabajos.css';
 import './Coautores.css';
 
@@ -20,7 +21,7 @@ export default function Coautores({
 
   const claveBorrador = `congreso.trabajo.borrador.${email || 'autor'}`;
 
-  const borrador = JSON.parse(window.localStorage.getItem(claveBorrador) || 'null');
+  const borrador = leerBorrador(claveBorrador);
 
   const [coautores, setCoautores] = useState(() => (
     (Array.isArray(borrador?.coautores) ? borrador.coautores : [])

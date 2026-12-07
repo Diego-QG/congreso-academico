@@ -34,9 +34,9 @@ export default function RutaProtegida({ rolesPermitidos }) {
             <Link className="access-denied-primary" to={getParticipantHome(participant)}>
               Ir a mi espacio
             </Link>
-            <Link className="access-denied-secondary" to="/">
-              Volver al inicio
-            </Link>
+            <a className="access-denied-secondary" href="mailto:congreso@ulima.edu.pe">
+              Escribir al comité
+            </a>
           </div>
           <small>Código de error: 403</small>
         </div>

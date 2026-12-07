@@ -1,3 +1,4 @@
+// En Vercel se define VITE_API_BASE_URL con la URL del backend (sin / al final).
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3005';
 
 export async function apiRequest(path, { method = 'GET', body, token } = {}) {
@@ -15,28 +16,21 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
 
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${API_BASE_URL.replace(/\/+$/, '')}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body)
     });
   } catch {
-    throw new Error('No se pudo conectar con el servidor. Revise su conexión e intente de nuevo.');
+    throw new Error('No se pudo conectar con el servidor. Inténtelo nuevamente.');
   }
 
-  // Si el servidor responde algo que no es JSON (por ejemplo, una página de error), no se rompe.
-  const texto = await response.text();
-  let data = null;
-  try {
-    data = texto ? JSON.parse(texto) : null;
-  } catch {
-    // respuesta sin JSON: se usa el mensaje genérico de abajo
-  }
+  // Si el servidor falla puede responder HTML o texto en vez de JSON.
+  const data = await response.json().catch(() => null);
 
-  if (!response.ok) {
+  if (!response.ok || data === null) {
     const error = new Error(data?.error || 'No se pudo completar la solicitud.');
     error.code = data?.code;
-    error.status = response.status;
     throw error;
   }
 

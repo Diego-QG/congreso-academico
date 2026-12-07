@@ -11,16 +11,31 @@ function readStoredValue(key) {
   return window.sessionStorage.getItem(key) || window.localStorage.getItem(key);
 }
 
+// La parte central del JWT trae "exp": la fecha de vencimiento en segundos.
+function isExpired(token) {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(window.atob(payload)).exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
 export function getAccessToken() {
-  return readStoredValue(TOKEN_KEY);
+  const token = readStoredValue(TOKEN_KEY);
+  if (token && isExpired(token)) {
+    signOut();
+    return null;
+  }
+  return token;
 }
 
 export function getCurrentParticipant() {
+  const hasApiSession = Boolean(getAccessToken());
   const participant = readStoredValue(PARTICIPANT_KEY);
   if (!participant) return null;
 
   const parsedParticipant = JSON.parse(participant);
-  const hasApiSession = Boolean(getAccessToken());
   const isDemoParticipant = parsedParticipant.email?.endsWith('@local');
 
   return hasApiSession || isDemoParticipant ? parsedParticipant : null;

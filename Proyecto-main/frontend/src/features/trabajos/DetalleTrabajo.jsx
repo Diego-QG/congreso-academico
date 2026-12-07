@@ -7,18 +7,11 @@ import { usePrograma } from '../programa/programaContexto';
 import { horaDeTrabajo } from '../programa/programaServicio';
 import { formatoFecha } from '../../shared/fechas';
 import { TRABAJOS_DEMOSTRACION } from './trabajosDemostracion';
+import { getCurrentParticipant } from '../../shared/cuentaServicio';
 import './Trabajos.css';
 import './DetalleTrabajo.css';
 
 const CRITERIOS = obtenerCriterios();
-
-function leerParticipante() {
-  try {
-    return JSON.parse(window.sessionStorage.getItem('congreso.participante') || 'null');
-  } catch {
-    return null;
-  }
-}
 
 function fechaLegible(fecha, incluirHora = false) {
   if (!fecha) return '';
@@ -76,7 +69,7 @@ function leerTrabajo(claveBorrador, trabajoId, registration) {
 
 export default function DetalleTrabajo() {
   const { trabajoId } = useParams();
-  const registration = leerParticipante();
+  const registration = getCurrentParticipant();
   const revisionesContexto = useRevisiones();
   const programaContexto = usePrograma();
 

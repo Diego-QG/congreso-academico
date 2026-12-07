@@ -2,6 +2,7 @@ import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
 import './ConfiguracionEdicion.css';
 import { CRONOGRAMA_INICIAL, ETAPAS } from './datosConfiguracion.js';
+import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
 
 function formatear(fecha) {
   if (fecha === '') {
@@ -44,7 +45,7 @@ function validar(cronograma) {
 }
 
 function FechasLimite() {
-  const [cronograma, setCronograma] = useState(CRONOGRAMA_INICIAL);
+  const [cronograma, setCronograma] = useState(() => leerConfiguracion('cronograma', CRONOGRAMA_INICIAL));
   const [guardado, setGuardado] = useState(false);
 
   const errores = validar(cronograma);
@@ -76,7 +77,7 @@ function FechasLimite() {
     if (hayErrores) {
       return;
     }
-    setGuardado(true);
+    setGuardado(guardarConfiguracion('cronograma', cronograma));
   };
 
   return (
