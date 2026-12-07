@@ -1,6 +1,11 @@
 import repository from '../repositories/revisiones.repository.js';
 import service from '../services/revisiones.service.js';
 
+// GET /revisiones -> todas las revisiones (las usa el front para la bandeja y el consolidado).
+const findAll = async (req, res) => {
+  const revisiones = await repository.findAll();
+  return res.status(200).json(revisiones);
+};
 
 // GET /revisiones/:id
 const findOne = async (req, res) => {

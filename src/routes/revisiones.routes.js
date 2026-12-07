@@ -3,6 +3,7 @@ import controller from '../controllers/revisiones.controller.js';
 
 const router = express.Router();
 
+router.get('/', controller.findAll);
 router.get('/revisor/:revisorId', controller.findByRevisor);
 router.get('/:id', controller.findOne);
 router.put('/:id', controller.guardarBorrador);
