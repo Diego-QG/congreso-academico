@@ -7,6 +7,8 @@ import '../models/edicion.js';
 import '../models/ejeTematico.js';
 import '../models/tipoTrabajo.js';
 import '../models/criterioEvaluacion.js';
+import Revision from '../models/revision.js';
+import datosRevisiones from '../data/datos-revisiones.json' with { type: 'json' };
 import { Trabajo, Dictamen, Revisor, Sesion, SesionTrabajo, Programa } from '../models/relaciones.js';
 import datosPrograma from '../data/datos-programa.json' with { type: 'json' };
 
@@ -21,6 +23,7 @@ export async function prepararBaseDeDatos({ borrar = false } = {}) {
   }
 
   await cargarDatosPrograma();
+  await cargarRevisiones();
 }
 
 async function migrarTrabajos() {
@@ -46,5 +49,12 @@ async function cargarDatosPrograma() {
         trabajos.map((trabajoId, posicion) => ({ sesionId: creada.id, trabajoId, posicion }))
       );
     }
+  }
+}
+
+// HU-5: la primera vez carga las revisiones de ejemplo (las mismas del seed del front).
+async function cargarRevisiones() {
+  if (await Revision.count() === 0) {
+    await Revision.bulkCreate(datosRevisiones.revisiones, { ignoreDuplicates: true });
   }
 }
