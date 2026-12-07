@@ -303,175 +303,175 @@
    "id": "A1",
    "trabajoId": "T042",
    "revisorId": "R5",
-   "fecha": "2026-10-15",
+   "fecha": "2026-12-10",
    "estado": "pendiente"
   },
   {
    "id": "A2",
    "trabajoId": "T042",
    "revisorId": "R6",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   },
   {
    "id": "A3",
    "trabajoId": "T042",
    "revisorId": "R8",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   },
   {
    "id": "A4",
    "trabajoId": "T045",
    "revisorId": "R3",
-   "fecha": "2026-10-08",
+   "fecha": "2026-12-03",
    "estado": "pendiente"
   },
   {
    "id": "A5",
    "trabajoId": "T045",
    "revisorId": "R4",
-   "fecha": "2026-10-08",
+   "fecha": "2026-12-03",
    "estado": "entregada"
   },
   {
    "id": "A6",
    "trabajoId": "T051",
    "revisorId": "R2",
-   "fecha": "2026-10-08",
+   "fecha": "2026-12-03",
    "estado": "entregada"
   },
   {
    "id": "A7",
    "trabajoId": "T051",
    "revisorId": "R4",
-   "fecha": "2026-10-08",
+   "fecha": "2026-12-03",
    "estado": "entregada"
   },
   {
    "id": "A8",
    "trabajoId": "T051",
    "revisorId": "R1",
-   "fecha": "2026-10-08",
+   "fecha": "2026-12-03",
    "estado": "entregada"
   },
   {
    "id": "A9",
    "trabajoId": "T053",
    "revisorId": "R7",
-   "fecha": "2026-10-09",
+   "fecha": "2026-12-04",
    "estado": "pendiente"
   },
   {
    "id": "A10",
    "trabajoId": "T053",
    "revisorId": "R1",
-   "fecha": "2026-10-09",
+   "fecha": "2026-12-04",
    "estado": "pendiente"
   },
   {
    "id": "A11",
    "trabajoId": "T057",
    "revisorId": "R3",
-   "fecha": "2026-10-08",
+   "fecha": "2026-12-03",
    "estado": "entregada"
   },
   {
    "id": "A12",
    "trabajoId": "T057",
    "revisorId": "R8",
-   "fecha": "2026-10-08",
+   "fecha": "2026-12-03",
    "estado": "entregada"
   },
   {
    "id": "A13",
    "trabajoId": "T057",
    "revisorId": "R2",
-   "fecha": "2026-10-08",
+   "fecha": "2026-12-03",
    "estado": "entregada"
   },
   {
    "id": "A14",
    "trabajoId": "T058",
    "revisorId": "R2",
-   "fecha": "2026-10-18",
+   "fecha": "2026-12-13",
    "estado": "pendiente"
   },
   {
    "id": "A15",
    "trabajoId": "T058",
    "revisorId": "R6",
-   "fecha": "2026-10-18",
+   "fecha": "2026-12-13",
    "estado": "entregada"
   },
   {
    "id": "A16",
    "trabajoId": "T058",
    "revisorId": "R4",
-   "fecha": "2026-10-18",
+   "fecha": "2026-12-13",
    "estado": "entregada"
   },
   {
    "id": "A17",
    "trabajoId": "T059",
    "revisorId": "R6",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "pendiente"
   },
   {
    "id": "A18",
    "trabajoId": "T059",
    "revisorId": "R1",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   },
   {
    "id": "A19",
    "trabajoId": "T059",
    "revisorId": "R5",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   },
   {
    "id": "A20",
    "trabajoId": "T060",
    "revisorId": "R8",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "pendiente"
   },
   {
    "id": "A21",
    "trabajoId": "T060",
    "revisorId": "R3",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   },
   {
    "id": "A22",
    "trabajoId": "T060",
    "revisorId": "R7",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   },
   {
    "id": "A23",
    "trabajoId": "T061",
    "revisorId": "R1",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   },
   {
    "id": "A24",
    "trabajoId": "T061",
    "revisorId": "R4",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   },
   {
    "id": "A25",
    "trabajoId": "T061",
    "revisorId": "R5",
-   "fecha": "2026-10-20",
+   "fecha": "2026-12-15",
    "estado": "entregada"
   }
  ]

@@ -10,6 +10,7 @@ import Usuario from './usuario.js';
 import Edicion from './edicion.js';
 import Asignacion from './asignacion.js';
 import HistorialAsignacion from './historialAsignacion.js';
+import Revision from './revision.js';
 
 // Trabajo 1 --- 1 Dictamen
 // Sesion  1 --- N SesionTrabajo N --- 1 Trabajo   (Sesion N --- M Trabajo)
@@ -54,4 +55,12 @@ Asignacion.belongsTo(Revisor, { foreignKey: 'revisorId', as: 'revisor', constrai
 HistorialAsignacion.belongsTo(Trabajo, { foreignKey: 'trabajoId', as: 'trabajo', constraints: false });
 HistorialAsignacion.belongsTo(Revisor, { foreignKey: 'revisorId', as: 'revisor', constraints: false });
 
-export { Asignacion, HistorialAsignacion, Trabajo, Dictamen, Revisor, Sesion, SesionTrabajo, Programa, Usuario, Edicion };
+// Usuario 1 --- 1 Revisor: la cuenta con la que el revisor inicia sesión (HU-1 → HU-5).
+Usuario.hasOne(Revisor, { foreignKey: 'usuarioId', as: 'revisor', onDelete: 'SET NULL' });
+Revisor.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'cuenta', onDelete: 'SET NULL' });
+
+// HU-5: una revisión por asignación.
+Asignacion.hasOne(Revision, { foreignKey: 'asignacionId', sourceKey: 'id', as: 'revision', constraints: false });
+Revision.belongsTo(Asignacion, { foreignKey: 'asignacionId', targetKey: 'id', as: 'asignacion', constraints: false });
+
+export { Revision, Asignacion, HistorialAsignacion, Trabajo, Dictamen, Revisor, Sesion, SesionTrabajo, Programa, Usuario, Edicion };

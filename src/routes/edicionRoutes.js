@@ -31,15 +31,15 @@ async function soloComite(req, res, next) {
 
 const router = Router();
 
-router.get('/', autenticar, obtenerEdicionController);
+router.get('/', obtenerEdicionController);
 router.put('/', autenticar, soloComite, actualizarEdicionController);
 router.put('/estado', autenticar, soloComite, avanzarEstadoController);
 
-router.get('/fechas', autenticar, obtenerFechasController);
+router.get('/fechas', obtenerFechasController);
 router.put('/fechas', autenticar, soloComite, actualizarFechasController);
 
 for (const clave of ['ejes', 'tipos', 'criterios']) {
-  router.get(`/${clave}`, autenticar, listarController(clave));
+  router.get(`/${clave}`, listarController(clave));
   router.post(`/${clave}`, autenticar, soloComite, crearController(clave));
   router.put(`/${clave}/:id`, autenticar, soloComite, actualizarController(clave));
   router.delete(`/${clave}/:id`, autenticar, soloComite, eliminarController(clave));

@@ -4,10 +4,11 @@ import HistorialAsignacion from '../models/historialAsignacion.js';
 import bcrypt from 'bcryptjs';
 import Usuario from '../models/usuario.js';
 import datos from '../data/datos-iniciales.json' with { type: 'json' };
-import '../models/edicion.js';
-import '../models/ejeTematico.js';
-import '../models/tipoTrabajo.js';
-import '../models/criterioEvaluacion.js';
+import Edicion from '../models/edicion.js';
+import EjeTematico from '../models/ejeTematico.js';
+import TipoTrabajo from '../models/tipoTrabajo.js';
+import CriterioEvaluacion from '../models/criterioEvaluacion.js';
+import datosEdicion from '../data/datos-edicion.json' with { type: 'json' };
 import Revision from '../models/revision.js';
 import datosRevisiones from '../data/datos-revisiones.json' with { type: 'json' };
 import { Trabajo, Dictamen, Revisor, Sesion, SesionTrabajo, Programa } from '../models/relaciones.js';
@@ -22,9 +23,23 @@ export async function prepararBaseDeDatos({ borrar = false } = {}) {
     await Asignacion.bulkCreate(datos.asignaciones, { ignoreDuplicates: true });
   }
 
+  await cargarEdicion();
   await cargarDatosPrograma();
   await cargarCuentasDemo();
   await cargarRevisiones();
+}
+
+// HU-2: la primera vez carga la edición con sus ejes, tipos y criterios.
+// Los criterios se crean en orden (ids 1 a 4): las revisiones de ejemplo los usan.
+export async function cargarEdicion() {
+  if (await Edicion.count() > 0) return;
+  const edicion = await Edicion.create(datosEdicion.edicion);
+  const edicionId = edicion.id;
+  await EjeTematico.bulkCreate(datosEdicion.ejes.map((e) => ({ ...e, edicionId })));
+  await TipoTrabajo.bulkCreate(datosEdicion.tipos.map((t) => ({ ...t, edicionId })));
+  for (const criterio of datosEdicion.criterios) {
+    await CriterioEvaluacion.create({ ...criterio, edicionId });
+  }
 }
 
 // HU-5: la primera vez carga las revisiones de ejemplo (las mismas del seed del front).
@@ -74,20 +89,26 @@ async function cargarCuentasDemo() {
       password: process.env.REVISOR_PASSWORD || 'Revisor2026!',
       nombres: 'Revisor',
       apellidos: 'Demostración',
-      rolParticipacion: 'revisor'
+      rolParticipacion: 'revisor',
+      // Revisor de los datos de ejemplo con el que queda enlazada esta cuenta (HU-5).
+      revisorId: process.env.REVISOR_DEMO_ID || 'R5'
     }
   ];
 
-  for (const { password, ...cuenta } of cuentas) {
-    const existe = await Usuario.findOne({ where: { email: cuenta.email } });
-    if (existe) continue;
-    await Usuario.create({
-      ...cuenta,
-      institucion: 'Universidad de Lima',
-      lineasInteres: [],
-      passwordHash: await bcrypt.hash(password, 12),
-      aceptaBases: true,
-      emailVerificado: true
-    });
+  for (const { password, revisorId, ...cuenta } of cuentas) {
+    let usuario = await Usuario.findOne({ where: { email: cuenta.email } });
+    if (!usuario) {
+      usuario = await Usuario.create({
+        ...cuenta,
+        institucion: 'Universidad de Lima',
+        lineasInteres: [],
+        passwordHash: await bcrypt.hash(password, 12),
+        aceptaBases: true,
+        emailVerificado: true
+      });
+    }
+    if (revisorId) {
+      await Revisor.update({ usuarioId: usuario.id }, { where: { id: revisorId, usuarioId: null } });
+    }
   }
 }

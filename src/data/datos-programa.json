@@ -3,10 +3,10 @@
   "programa": {
     "id": 1,
     "publicado": true,
-    "fechaPublicacion": "2026-10-30",
+    "fechaPublicacion": "2026-12-04",
     "dias": [
-      "2026-11-12",
-      "2026-11-13"
+      "2027-01-07",
+      "2027-01-08"
     ],
     "salas": [
       "A-101",
@@ -21,14 +21,14 @@
       "trabajoId": "T051",
       "decision": "aceptado",
       "retroalimentacion": "Trabajo aceptado. Felicitaciones; considere los comentarios de los revisores para su presentación.",
-      "fecha": "2026-10-10",
+      "fecha": "2026-12-05",
       "estado": "publicado"
     },
     {
       "trabajoId": "T057",
       "decision": "rechazado",
       "retroalimentacion": "El trabajo no fue aceptado en esta edición. Le recomendamos fortalecer la metodología y citar todas sus fuentes.",
-      "fecha": "2026-10-10",
+      "fecha": "2026-12-05",
       "estado": "publicado"
     }
   ],
@@ -36,7 +36,7 @@
     {
       "nombre": "Inteligencia artificial aplicada",
       "eje": "Inteligencia artificial y datos",
-      "fecha": "2026-11-12",
+      "fecha": "2027-01-07",
       "horaInicio": "09:00",
       "horaFin": "10:30",
       "sala": "A-101",
@@ -46,7 +46,7 @@
     {
       "nombre": "Sostenibilidad y ciudad",
       "eje": "Sostenibilidad y ciudad",
-      "fecha": "2026-11-12",
+      "fecha": "2027-01-07",
       "horaInicio": "11:00",
       "horaFin": "12:30",
       "sala": "B-201",
@@ -58,7 +58,7 @@
     {
       "nombre": "Innovación y emprendimiento",
       "eje": "Innovación y emprendimiento",
-      "fecha": "2026-11-13",
+      "fecha": "2027-01-08",
       "horaInicio": "11:00",
       "horaFin": "12:30",
       "sala": "B-201",
@@ -68,7 +68,7 @@
     {
       "nombre": "Salud y sociedad",
       "eje": "Salud y sociedad",
-      "fecha": "2026-11-13",
+      "fecha": "2027-01-08",
       "horaInicio": "14:00",
       "horaFin": "15:30",
       "sala": "B-201",

@@ -1,9 +1,17 @@
 import * as repositorio from '../repositories/asignaciones.repository.js';
-import { Trabajo, Revisor } from '../models/relaciones.js';
+import { Trabajo, Revisor, Revision } from '../models/relaciones.js';
+import CriterioEvaluacion from '../models/criterioEvaluacion.js';
+import { obtenerEdicionActual } from './edicionService.js';
 
-// Mismas fechas de referencia que la pantalla (AsignacionRevisores.jsx).
-const HOY = '2026-10-12';
-const CIERRE_REVISION = '2026-10-20';
+// "Hoy" es la fecha real en Lima, y el cierre de la revisión viene de la
+// configuración de la edición (HU-2): nada de fechas escritas en el código.
+function hoyEnLima() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date());
+}
+async function cierreRevision() {
+  const edicion = await obtenerEdicionActual();
+  return edicion.fechaRevision;
+}
 const MIN_REV = 2;
 const MAX_REV = 3;
 // Trabajos que ya no admiten revisores.
@@ -36,15 +44,38 @@ async function buscarRevisor(id) {
   return revisor.toJSON();
 }
 
-function validarFecha(fecha) {
+async function validarFecha(fecha) {
   const f = texto(fecha);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || Number.isNaN(Date.parse(f))) {
     throw invalido('Ingrese la fecha límite de la revisión.');
   }
-  if (f < HOY || f > CIERRE_REVISION) {
-    throw invalido(`La fecha límite debe estar entre ${HOY} y ${CIERRE_REVISION}.`);
+  const hoy = hoyEnLima();
+  const cierre = await cierreRevision();
+  if (f < hoy || f > cierre) {
+    throw invalido(`La fecha límite debe estar entre ${hoy} y ${cierre}.`);
   }
   return f;
+}
+
+// HU-5: cada asignación nueva tiene su revisión en borrador, con un puntaje
+// vacío por criterio, para que el revisor la vea en su bandeja.
+async function crearRevisiones(asignaciones, transaction) {
+  const criterios = await CriterioEvaluacion.findAll({ attributes: ['id'], order: [['id', 'ASC']], transaction });
+  const puntajes = criterios.map((c) => ({ criterioId: c.id, puntaje: null, comentario: '' }));
+  await Revision.bulkCreate(asignaciones.map((a) => ({
+    id: `REV-${a.id}`, asignacionId: a.id, trabajoId: a.trabajoId, revisorId: a.revisorId,
+    estado: 'borrador', puntajes
+  })), { transaction });
+}
+
+// Al recibir su primer revisor, un trabajo enviado pasa a "En revisión" (HU-3).
+async function marcarEnRevision(trabajoIds, transaction) {
+  await Trabajo.update({ estado: 'En revisión' }, { where: { id: trabajoIds, estado: 'Enviado' }, transaction });
+}
+
+// Una revisión que aún no se envía se borra junto con su asignación.
+async function borrarRevisionPendiente(asignacionId, transaction) {
+  await Revision.destroy({ where: { asignacionId, estado: 'borrador' }, transaction });
 }
 
 function validarMotivo(motivo) {
@@ -93,7 +124,8 @@ export async function asignar(cuerpo) {
   const revisorIds = listaDeIds(cuerpo?.revisorIds);
   if (!trabajoIds || !revisorIds) throw invalido('Seleccione trabajos y revisores.');
 
-  const fecha = validarFecha(cuerpo.fecha);
+  const fecha = await validarFecha(cuerpo.fecha);
+  const hoy = hoyEnLima();
   const justificacion = texto(cuerpo.justificacion);
   const trabajos = await Promise.all(trabajoIds.map(buscarTrabajo));
   const revisores = await Promise.all(revisorIds.map(buscarRevisor));
@@ -123,9 +155,11 @@ export async function asignar(cuerpo) {
     }
 
     await repositorio.crear(nuevas, t);
+    await crearRevisiones(nuevas, t);
+    await marcarEnRevision(trabajos.map((trabajo) => trabajo.id), t);
     await repositorio.registrar(nuevas.map((a) => ({
       accion: 'asignada', trabajoId: a.trabajoId, revisorId: a.revisorId,
-      motivo: justificacion || null, fecha: HOY
+      motivo: justificacion || null, fecha: hoy
     })), t);
 
     return nuevas;
@@ -134,7 +168,8 @@ export async function asignar(cuerpo) {
 
 export async function reasignar(id, cuerpo) {
   const revisor = await buscarRevisor(cuerpo?.nuevoId);
-  const fecha = validarFecha(cuerpo.fecha);
+  const fecha = await validarFecha(cuerpo.fecha);
+  const hoy = hoyEnLima();
   const motivo = validarMotivo(cuerpo.motivo);
   const justificacion = texto(cuerpo.justificacion);
 
@@ -151,11 +186,13 @@ export async function reasignar(id, cuerpo) {
       id: `A${await repositorio.siguienteNumero(t)}`,
       trabajoId: anterior.trabajoId, revisorId: revisor.id, fecha, estado: 'pendiente'
     };
+    await borrarRevisionPendiente(id, t);
     await repositorio.eliminar(id, t);
     await repositorio.crear([nueva], t);
+    await crearRevisiones([nueva], t);
     await repositorio.registrar([{
       accion: 'reasignada', trabajoId: anterior.trabajoId, revisorId: anterior.revisorId,
-      nuevoId: revisor.id, fecha: HOY,
+      nuevoId: revisor.id, fecha: hoy,
       motivo: justificacion ? `${motivo} Justificación de misma institución: ${justificacion}` : motivo
     }], t);
 
@@ -168,10 +205,11 @@ export async function retirar(id, cuerpo) {
 
   return conTransaccion(async (t) => {
     const asignacion = buscarModificable(await repositorio.listar(t), id);
+    await borrarRevisionPendiente(id, t);
     await repositorio.eliminar(id, t);
     await repositorio.registrar([{
       accion: 'retirada', trabajoId: asignacion.trabajoId, revisorId: asignacion.revisorId,
-      motivo, fecha: HOY
+      motivo, fecha: hoyEnLima()
     }], t);
   });
 }

@@ -1,8 +1,8 @@
 import { DataTypes } from 'sequelize';
 import sequelize from '../config/database.js';
 
-// HU-4 · Asignación de revisiones (Alonso).
-// La HU-6 los usa como lista de moderadores sugeridos.
+// Revisores de la edición. Los asigna la HU-4, evalúan en la HU-5 y la HU-6
+// los sugiere como moderadores. usuarioId los enlaza con su cuenta (HU-1).
 const Revisor = sequelize.define('Revisor', {
   id: {
     type: DataTypes.STRING(10),
@@ -20,6 +20,12 @@ const Revisor = sequelize.define('Revisor', {
     type: DataTypes.JSON,
     allowNull: false,
     defaultValue: []
+  },
+  // Cuenta (tabla usuarios) del revisor: así la HU-5 sabe qué asignaciones son "mías".
+  usuarioId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    unique: true
   }
 }, {
   tableName: 'revisores',
