@@ -17,11 +17,20 @@ const CRITERIOS = obtenerCriterios();
 export default function ConsolidadoTrabajo() {
   const { trabajoId } = useParams();
   const trabajo = obtenerTrabajo(trabajoId);
+  const { cargando, errorCarga } = useRevisiones();
 
   if (!trabajo) {
     return (
       <section className="consolidado">
         <p className="consolidado-vacio">No se encontró este trabajo.</p>
+      </section>
+    );
+  }
+
+  if (cargando || errorCarga) {
+    return (
+      <section className="consolidado">
+        <p className="consolidado-vacio">{errorCarga || 'Cargando las revisiones…'}</p>
       </section>
     );
   }
@@ -33,6 +42,7 @@ function Consolidado({ trabajo }) {
   const { revisiones, dictamenes, guardarDictamen } = useRevisiones();
   const [pestana, setPestana] = useState('autor');
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [errorDecision, setErrorDecision] = useState('');
 
   const asignadas = obtenerAsignacionesDeTrabajo(trabajo.id).length;
   const enviadas = revisiones.filter((r) => r.trabajoId === trabajo.id && r.estado === 'enviada');
@@ -42,9 +52,14 @@ function Consolidado({ trabajo }) {
   const publicado = dictamen && dictamen.estado !== 'borrador';
   const puedeDecidir = enviadas.length >= MINIMO_REVISIONES && !publicado;
 
-  function guardarDecision(nuevo) {
-    guardarDictamen(nuevo);
+  async function guardarDecision(nuevo) {
     setModalAbierto(false);
+    try {
+      await guardarDictamen(nuevo);
+      setErrorDecision('');
+    } catch (error) {
+      setErrorDecision(error.message);
+    }
   }
 
   return (
@@ -52,6 +67,12 @@ function Consolidado({ trabajo }) {
       <p className="consolidado-migas">
         <Link to="/comite/asignaciones">Trabajos recibidos</Link> › {trabajo.codigo} › Consolidado
       </p>
+
+      {errorDecision && (
+        <p className="consolidado-aviso" role="alert">
+          {errorDecision}
+        </p>
+      )}
 
       <header className="consolidado-cabecera">
         <div>

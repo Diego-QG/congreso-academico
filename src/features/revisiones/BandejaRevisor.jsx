@@ -44,8 +44,17 @@ function pasaFiltro(a, filtro) {
 }
 
 export default function BandejaRevisor() {
-  const { revisiones } = useRevisiones();
+  const { revisiones, cargando, errorCarga } = useRevisiones();
   const [filtro, setFiltro] = useState("todas");
+
+  if (cargando || errorCarga) {
+    return (
+      <section className="bandeja">
+        <h1>Mi bandeja de revisión</h1>
+        <p className="bandeja-sub">{errorCarga || "Cargando sus revisiones…"}</p>
+      </section>
+    );
+  }
 
   const asignaciones = obtenerAsignacionesDeRevisor(REVISOR_ACTUAL)
     .map((a) => {

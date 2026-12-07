@@ -1,7 +1,6 @@
 import seed from '../../data/seed.json';
-
-const CLAVE_REVISIONES = 'congreso.revisiones';
-const CLAVE_DICTAMENES = 'congreso.dictamenes';
+import { apiRequest } from '../../shared/api';
+import { getAccessToken } from '../../shared/cuentaServicio';
 
 // Temporal: se leerá de la sesión cuando el backend relacione cada cuenta con su revisor.
 export const REVISOR_ACTUAL = 'R5';
@@ -32,36 +31,42 @@ export function obtenerRevisor(revisorId) {
 }
 
 
-function leer(clave, valorInicial) {
-  try {
-    const guardado = localStorage.getItem(clave);
-    if (guardado) return JSON.parse(guardado);
-  } catch {
-    // Sin acceso al almacenamiento (modo privado) o dato dañado: se usan los datos iniciales.
+// Revisiones y dictámenes: ahora se leen y se guardan en el backend (HU-5).
+// El token se manda para cuando las rutas pidan sesión.
+function pedir(ruta, opciones = {}) {
+  return apiRequest(ruta, { ...opciones, token: getAccessToken() });
+}
+
+export function cargarRevisiones() {
+  return pedir('/revisiones');
+}
+
+export function cargarDictamenes() {
+  return pedir('/dictamenes');
+}
+
+// Borrador -> PUT /revisiones/:id · Enviada -> POST /revisiones/:id/enviar
+export function guardarRevisionEnApi(revision) {
+  const datos = {
+    puntajes: revision.puntajes,
+    comentarioAutor: revision.comentarioAutor,
+    observacionComite: revision.observacionComite,
+    recomendacion: revision.recomendacion,
+  };
+  if (revision.estado === 'enviada') {
+    return pedir('/revisiones/' + revision.id + '/enviar', { method: 'POST', body: datos });
   }
-  return valorInicial;
+  return pedir('/revisiones/' + revision.id, { method: 'PUT', body: datos });
 }
 
-function guardar(clave, valor) {
-  try {
-    localStorage.setItem(clave, JSON.stringify(valor));
-  } catch {
-    // Si no se puede guardar, los cambios siguen en memoria hasta recargar la página.
-  }
-}
-
-export function obtenerRevisiones() {
-  return leer(CLAVE_REVISIONES, seed.revisiones);
-}
-
-export function guardarRevisiones(revisiones) {
-  guardar(CLAVE_REVISIONES, revisiones);
-}
-
-export function obtenerDictamenes() {
-  return leer(CLAVE_DICTAMENES, seed.dictamenes);
-}
-
-export function guardarDictamenes(dictamenes) {
-  guardar(CLAVE_DICTAMENES, dictamenes);
+// PUT /revisiones/trabajo/:trabajoId/dictamen
+export function guardarDictamenEnApi(dictamen) {
+  return pedir('/revisiones/trabajo/' + dictamen.trabajoId + '/dictamen', {
+    method: 'PUT',
+    body: {
+      decision: dictamen.decision,
+      retroalimentacion: dictamen.retroalimentacion,
+      publicar: dictamen.estado === 'publicado',
+    },
+  });
 }

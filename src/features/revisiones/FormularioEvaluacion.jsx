@@ -39,6 +39,7 @@ function revisionInicial(asignacion, revisiones) {
 export default function FormularioEvaluacion() {
   const { asignacionId } = useParams();
   const asignacion = obtenerAsignacion(asignacionId);
+  const { cargando, errorCarga } = useRevisiones();
 
   // Solo se puede abrir una revisión asignada al propio revisor.
   if (!asignacion || asignacion.revisorId !== REVISOR_ACTUAL) {
@@ -47,6 +48,15 @@ export default function FormularioEvaluacion() {
         <p className="evaluacion-vacia">
           No se encontró esta revisión. <Link to="/revisor/bandeja">Volver a mi bandeja</Link>
         </p>
+      </section>
+    );
+  }
+
+  // Espera a que lleguen las revisiones del backend antes de armar el formulario.
+  if (cargando || errorCarga) {
+    return (
+      <section className="evaluacion">
+        <p className="evaluacion-vacia">{errorCarga || 'Cargando la revisión…'}</p>
       </section>
     );
   }
@@ -106,16 +116,19 @@ function Evaluacion({ asignacion }) {
     };
   }
 
-  function guardarBorrador() {
+  async function guardarBorrador() {
     if (!validar(false)) {
       setAviso('');
       return;
     }
-    const nueva = revisionParaGuardar('borrador');
-    guardarRevision(nueva);
-    setRevision(nueva);
-    const hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-    setAviso('Borrador guardado a las ' + hora + '.');
+    try {
+      const guardada = await guardarRevision(revisionParaGuardar('borrador'));
+      setRevision(guardada);
+      const hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+      setAviso('Borrador guardado a las ' + hora + '.');
+    } catch (error) {
+      setAviso(error.message);
+    }
   }
 
   function pedirConfirmacion() {
@@ -126,12 +139,15 @@ function Evaluacion({ asignacion }) {
     setConfirmando(true);
   }
 
-  function enviar() {
+  async function enviar() {
     setConfirmando(false);
-    const nueva = revisionParaGuardar('enviada');
-    guardarRevision(nueva);
-    setRevision(nueva); // pasa a modo lectura y aparece el banner de "enviada"
-    window.scrollTo(0, 0);
+    try {
+      const guardada = await guardarRevision(revisionParaGuardar('enviada'));
+      setRevision(guardada); // pasa a modo lectura y aparece el banner de "enviada"
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setAviso(error.message);
+    }
   }
 
   const recomendacionTexto = RECOMENDACIONES.find((r) => r.valor === revision.recomendacion)?.texto;
