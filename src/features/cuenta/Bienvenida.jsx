@@ -1,9 +1,11 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { getCurrentParticipant } from '../../shared/cuentaServicio';
+import useCierreRecepcion from '../../shared/useCierreRecepcion';
 import './Bienvenida.css';
 
 export default function Bienvenida() {
   const location = useLocation();
+  const cierreRecepcion = useCierreRecepcion();
   const registration = location.state?.registration
     || getCurrentParticipant();
 
@@ -34,7 +36,7 @@ export default function Bienvenida() {
           {fullName}, su cuenta de {roleDescription} está activa
         </h1>
         <p>
-          Ya puede registrar sus trabajos. La recepción cierra el 30/09/2026 a las 23:59; después de esa fecha los envíos quedan en modo lectura.
+          Ya puede registrar sus trabajos. La recepción cierra el {cierreRecepcion || '…'}; después de esa fecha los envíos quedan en modo lectura.
         </p>
         <div className="welcome-actions">
           <a className="welcome-primary-button" href="#nuevo-trabajo">

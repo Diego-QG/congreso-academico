@@ -56,7 +56,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="footer-bottom">
-          <p>© 2026 Universidad de Lima. Todos los derechos reservados.</p>
+          <p>© {new Date().getFullYear()} Universidad de Lima. Todos los derechos reservados.</p>
         </div>
       </div>
     </footer>

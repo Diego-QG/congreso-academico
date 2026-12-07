@@ -2,8 +2,9 @@ import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
 import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import './ConfiguracionEdicion.css';
-import { CRITERIOS_INICIALES } from './datosConfiguracion.js';
-import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
+import * as servicio from './edicionServicio.js';
+import useCarga from './useCarga.js';
+import EstadoCarga from './EstadoCarga.jsx';
 
 const FORMULARIO_VACIO = { id: null, nombre: '', descripcion: '', peso: '' };
 
@@ -11,11 +12,22 @@ function textoPuntos(cantidad) {
   return cantidad === 1 ? '1 punto' : `${cantidad} puntos`;
 }
 
+const cargarCriterios = () => servicio.listar('criterios');
+
+// Los criterios nuevos (aún sin guardar) llevan un id temporal.
+const esNuevo = (criterio) => String(criterio.id).startsWith('nuevo-');
+
 function CriteriosEvaluacion() {
-  const [criterios, setCriterios] = useState(() => leerConfiguracion('criterios', CRITERIOS_INICIALES));
+  // datos = lo guardado en el backend; cambios = la lista editada y aún sin guardar
+  const { datos, setDatos, cargando, error, recargar } = useCarga(cargarCriterios);
+  const [cambios, setCambios] = useState(null);
+  const criterios = cambios ?? datos ?? [];
+  const setCriterios = setCambios;
   const [modal, setModal] = useState(null);
   const [errores, setErrores] = useState({});
   const [guardado, setGuardado] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [errorApi, setErrorApi] = useState('');
 
   const total = criterios.reduce((suma, c) => suma + c.peso, 0);
   const diferencia = 100 - total;
@@ -31,7 +43,7 @@ function CriteriosEvaluacion() {
 
   const abrirEditar = (criterio) => {
     setErrores({});
-    setModal({ ...criterio, peso: `${criterio.peso}` });
+    setModal({ ...criterio, descripcion: criterio.descripcion ?? '', peso: `${criterio.peso}` });
   };
 
   const cerrarModal = () => {
@@ -67,7 +79,7 @@ function CriteriosEvaluacion() {
     };
 
     if (modal.id === null) {
-      criterioGuardado.id = Math.max(0, ...criterios.map((c) => c.id)) + 1;
+      criterioGuardado.id = `nuevo-${Date.now()}`;
       setCriterios([...criterios, criterioGuardado]);
     } else {
       setCriterios(criterios.map((c) => (c.id === modal.id ? criterioGuardado : c)));
@@ -84,8 +96,43 @@ function CriteriosEvaluacion() {
     setGuardado(false);
   };
 
-  const guardarCriterios = () => {
-    setGuardado(guardarConfiguracion('criterios', criterios));
+  // Sincroniza con el backend: elimina los quitados, crea los nuevos y actualiza los cambiados.
+  const guardarCriterios = async () => {
+    if (guardando) return;
+    setGuardando(true);
+    setErrorApi('');
+    try {
+      const guardados = datos ?? [];
+      const quitados = guardados.filter((g) => !criterios.some((c) => c.id === g.id));
+      for (const c of quitados) {
+        await servicio.eliminar('criterios', c.id);
+      }
+      for (const c of criterios) {
+        const valores = { nombre: c.nombre, descripcion: c.descripcion ?? '', peso: c.peso };
+        if (esNuevo(c)) {
+          await servicio.crear('criterios', valores);
+        } else {
+          const antes = guardados.find((g) => g.id === c.id);
+          if (antes && (antes.nombre !== c.nombre || (antes.descripcion ?? '') !== valores.descripcion || antes.peso !== c.peso)) {
+            await servicio.actualizar('criterios', c.id, valores);
+          }
+        }
+      }
+      setDatos(await servicio.listar('criterios'));
+      setCambios(null);
+      setGuardado(true);
+    } catch (e) {
+      setGuardado(false);
+      setErrorApi(servicio.mensajeDeError(e));
+      // Lo que alcanzó a guardarse queda en el backend: se vuelve a leer.
+      try {
+        setDatos(await servicio.listar('criterios'));
+      } catch {
+        // se mantiene lo que había
+      }
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -102,13 +149,22 @@ function CriteriosEvaluacion() {
               <button type="button" className="btn btn-secundario" onClick={abrirNuevo}>
                 Nuevo criterio
               </button>
-              <button type="button" className="btn btn-primario" onClick={guardarCriterios}>
-                Guardar criterios
+              <button type="button" className="btn btn-primario" onClick={guardarCriterios} disabled={guardando || cargando || Boolean(error)}>
+                {guardando ? 'Guardando…' : 'Guardar criterios'}
               </button>
             </div>
           </div>
 
           <PestanasConfig activa="Criterios de evaluación" />
+
+          {errorApi !== '' ? (
+            <div className="aviso-error aviso-separado" role="alert">{errorApi}</div>
+          ) : null}
+
+          {cargando || error ? (
+            <EstadoCarga cargando={cargando} error={error} onReintentar={recargar} />
+          ) : (
+          <>
 
           {total === 100 ? (
             <div className="banner-pesos banner-pesos-ok">
@@ -166,6 +222,8 @@ function CriteriosEvaluacion() {
               </tbody>
             </table>
           </div>
+          </>
+          )}
         </div>
       </div>
 

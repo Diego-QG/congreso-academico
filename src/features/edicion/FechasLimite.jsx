@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
 import './ConfiguracionEdicion.css';
-import { CRONOGRAMA_INICIAL, ETAPAS } from './datosConfiguracion.js';
-import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
+import { ETAPAS } from './datosConfiguracion.js';
+import * as servicio from './edicionServicio.js';
+import useCarga from './useCarga.js';
+import EstadoCarga from './EstadoCarga.jsx';
 
 function formatear(fecha) {
   if (fecha === '') {
@@ -44,11 +46,23 @@ function validar(cronograma) {
   return errores;
 }
 
-function FechasLimite() {
-  const [cronograma, setCronograma] = useState(() => leerConfiguracion('cronograma', CRONOGRAMA_INICIAL));
-  const [guardado, setGuardado] = useState(false);
+// Cronograma vacío mientras carga, para que la validación no falle.
+const SIN_FECHAS = {
+  recepcion: { fecha: '', hora: '' },
+  revision: { fecha: '', hora: '' },
+  resultados: { fecha: '', hora: '' },
+};
 
-  const errores = validar(cronograma);
+function FechasLimite() {
+  const { datos, setDatos, cargando, error, recargar } = useCarga(servicio.obtenerFechas);
+  // Cambios aún sin guardar (null = se muestra lo guardado en el backend)
+  const [cambios, setCambios] = useState(null);
+  const [guardado, setGuardado] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [errorApi, setErrorApi] = useState('');
+
+  const cronograma = cambios ?? datos ?? SIN_FECHAS;
+  const errores = cargando || error ? {} : validar(cronograma);
   const hayErrores = Object.keys(errores).length > 0;
   const hayVacios = ETAPAS.some(
     ({ clave }) => cronograma[clave].fecha === '' || cronograma[clave].hora === ''
@@ -66,18 +80,30 @@ function FechasLimite() {
   };
 
   const cambiarCampo = (clave, campo, valor) => {
-    setCronograma({
+    setCambios({
       ...cronograma,
       [clave]: { ...cronograma[clave], [campo]: valor },
     });
     setGuardado(false);
+    setErrorApi('');
   };
 
-  const guardarCronograma = () => {
-    if (hayErrores) {
+  const guardarCronograma = async () => {
+    if (hayErrores || guardando) {
       return;
     }
-    setGuardado(guardarConfiguracion('cronograma', cronograma));
+    setGuardando(true);
+    try {
+      setDatos(await servicio.actualizarFechas(cronograma));
+      setCambios(null);
+      setGuardado(true);
+      setErrorApi('');
+    } catch (e) {
+      setGuardado(false);
+      setErrorApi(servicio.mensajeDeError(e));
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -95,17 +121,27 @@ function FechasLimite() {
             <div className="pagina-acciones">
               <button
                 type="button"
-                className={hayErrores ? 'btn btn-primario btn-deshabilitado' : 'btn btn-primario'}
-                disabled={hayErrores}
+                className={hayErrores || cargando || error ? 'btn btn-primario btn-deshabilitado' : 'btn btn-primario'}
+                disabled={hayErrores || cargando || Boolean(error) || guardando}
                 onClick={guardarCronograma}
               >
-                Guardar cronograma
+                {guardando ? 'Guardando…' : 'Guardar cronograma'}
               </button>
             </div>
           </div>
 
           <PestanasConfig activa="Fechas límite" />
 
+          {cargando || error ? (
+            <EstadoCarga cargando={cargando} error={error} onReintentar={recargar} />
+          ) : null}
+
+          {errorApi !== '' ? (
+            <div className="aviso-error aviso-separado" role="alert">{errorApi}</div>
+          ) : null}
+
+          {cargando || error ? null : (
+          <>
           {hayErrores ? (
             <div className="aviso-error aviso-con-icono">
               <span className="icono-alerta">!</span>
@@ -208,6 +244,8 @@ function FechasLimite() {
               )}
             </aside>
           </div>
+          </>
+          )}
         </div>
       </div>
 

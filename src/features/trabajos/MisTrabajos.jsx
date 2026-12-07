@@ -1,111 +1,120 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { getCurrentParticipant } from '../../shared/cuentaServicio';
-import { TRABAJOS_DEMOSTRACION } from './trabajosDemostracion';
+import {
+  autoresDeTrabajo,
+  cuentaRegresiva,
+  diasRestantes,
+  fechaCorta,
+  fechaLegible,
+  obtenerEdicion,
+  obtenerMisTrabajos,
+} from './trabajosServicio';
 import './Trabajos.css';
 import './MisTrabajos.css';
 
 const filtros = ['Todos', 'Borrador', 'Enviado', 'En revisión', 'Aceptado'];
 
-function leerTrabajos(claveBorrador, registration) {
-  let contenido;
-  try {
-    contenido = window.localStorage.getItem(claveBorrador);
-  } catch {
-    return { trabajos: [], error: 'No se pudo acceder a los trabajos guardados en este navegador.' };
-  }
-
-  if (!contenido) return { trabajos: [], error: '' };
-
-  let borrador;
-  try {
-    borrador = JSON.parse(contenido);
-  } catch {
-    return { trabajos: [], error: 'El trabajo guardado tiene datos dañados y no se pudo cargar.' };
-  }
-
-  if (!borrador?.formulario || typeof borrador.formulario !== 'object') {
-    return { trabajos: [], error: 'El trabajo guardado no tiene un formato válido.' };
-  }
-
-  const fueEnviado = ['Enviado', 'En revisión'].includes(borrador.estado);
-  const fechaRegistro = fueEnviado ? borrador.enviadoEn : borrador.guardadoEn;
-  const fecha = fechaRegistro && new Date(fechaRegistro);
-  const fechaLegible = fecha && !Number.isNaN(fecha.getTime())
-    ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'short' }).format(fecha)
-    : '';
-  const autores = [
-    `${registration.nombres || ''} ${registration.apellidos || ''}`.trim(),
-    ...(Array.isArray(borrador.coautores)
-      ? borrador.coautores.map((coautor) => coautor.nombre).filter(Boolean)
-      : []),
-  ].filter(Boolean);
-
+// Trabajo del API -> datos que muestra la tarjeta.
+function paraTarjeta(trabajo) {
+  const fecha = fechaLegible(trabajo.updatedAt);
+  const esBorrador = trabajo.estado === 'Borrador';
   return {
-    trabajos: [{
-      id: borrador.id || 'Trabajo sin código',
-      titulo: borrador.formulario.titulo?.trim() || 'Trabajo sin título',
-      autores: autores.join(', ') || registration.email || registration.correo || '',
-      eje: borrador.formulario.eje || 'Eje temático pendiente',
-      tipo: borrador.formulario.tipo || 'Tipo pendiente',
-      estado: borrador.estado || 'Borrador',
-      detalle: fueEnviado
-        ? `Enviado el ${fechaLegible || 'fecha no disponible'}`
-        : `No enviado · borrador guardado${fechaLegible ? ` el ${fechaLegible}` : ''}`,
-    }],
-    error: '',
+    id: trabajo.id,
+    codigo: trabajo.codigo || trabajo.id,
+    titulo: trabajo.titulo?.trim() || 'Trabajo sin título',
+    autores: autoresDeTrabajo(trabajo).map((autor) => autor.nombre).join(', '),
+    eje: trabajo.eje || 'Eje temático pendiente',
+    tipo: trabajo.tipo || 'Tipo pendiente',
+    estado: trabajo.estado || 'Borrador',
+    detalle: esBorrador
+      ? `No enviado · borrador guardado${fecha ? ` el ${fecha}` : ''}`
+      : `Enviado el ${fecha || 'fecha no disponible'}`,
   };
 }
 
 export default function MisTrabajos() {
   const registration = getCurrentParticipant();
-  const claveBorrador = `congreso.trabajo.borrador.${registration?.email || registration?.correo || 'autor'}`;
-  const [datosGuardados] = useState(() => leerTrabajos(claveBorrador, registration || {}));
-  const ejemplos = TRABAJOS_DEMOSTRACION.map((trabajo) => ({
-    ...trabajo,
-    titulo: trabajo.formulario.titulo,
-    autores: trabajo.autores.map((autor) => autor.nombre).join(', '),
-  }));
-  const trabajos = [...datosGuardados.trabajos, ...ejemplos];
-  const errorCarga = datosGuardados.error;
+  const isAuthor = ['autor', 'ambos'].includes(registration?.rolParticipacion);
+  const [trabajos, setTrabajos] = useState([]);
+  const [recepcion, setRecepcion] = useState(null);
+  const [edicion, setEdicion] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
   const [filtro, setFiltro] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');
-  const sinTrabajos = trabajos.length === 0 && !errorCarga;
-  const recepcionAbierta = trabajos.every((trabajo) => trabajo.estado === 'Borrador');
+
+  useEffect(() => {
+    if (!isAuthor) return undefined;
+    let activo = true;
+    Promise.all([obtenerMisTrabajos(), obtenerEdicion()])
+      .then(([respuesta, edicionApi]) => {
+        if (!activo) return;
+        setTrabajos((respuesta.trabajos || []).map(paraTarjeta));
+        setRecepcion(respuesta.recepcion || null);
+        setEdicion(edicionApi);
+        setCargando(false);
+      })
+      .catch((error) => {
+        if (!activo) return;
+        setErrorCarga(error.message);
+        setCargando(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [isAuthor]);
+
+  const sinTrabajos = !cargando && trabajos.length === 0 && !errorCarga;
+  const recepcionAbierta = Boolean(recepcion?.abierta);
+  const etapaRecepcion = { fecha: recepcion?.fechaLimite, hora: recepcion?.horaLimite };
+  const resultados = edicion?.cronograma?.resultados;
+  const faltanRecepcion = cuentaRegresiva(etapaRecepcion, '·');
+  const diasResultados = diasRestantes(resultados);
+  const cierre = `${fechaCorta(etapaRecepcion.fecha)} a las ${etapaRecepcion.hora || ''}`;
 
   const consulta = busqueda.trim().toLocaleLowerCase();
   const trabajosVisibles = trabajos.filter((trabajo) => {
     const coincideEstado = filtro === 'Todos' || trabajo.estado === filtro;
     const coincideBusqueda = !consulta
-      || `${trabajo.id} ${trabajo.titulo}`.toLocaleLowerCase().includes(consulta);
+      || `${trabajo.codigo} ${trabajo.titulo}`.toLocaleLowerCase().includes(consulta);
     return coincideEstado && coincideBusqueda;
   });
 
-  if (!['autor', 'ambos'].includes(registration?.rolParticipacion)) {
+  if (!isAuthor) {
     return <Navigate to="/login" replace />;
   }
 
   return (
     <section className="mis-trabajos">
       <div className={`trabajos__aviso mis-trabajos__aviso${recepcionAbierta ? ' mis-trabajos__aviso--abierta' : ''}`}>
-        {recepcionAbierta ? (
+        {cargando ? (
+          <span>Cargando el cronograma de la edición…</span>
+        ) : recepcionAbierta ? (
           <>
-            <span><strong>Recepción abierta.</strong> Cierra el 30/09/2026 a las 23:59.</span>
-            <strong>Faltan 12 días · 04:11 h</strong>
+            <span><strong>Recepción abierta.</strong> Cierra el {cierre}.</span>
+            {faltanRecepcion && <strong>{faltanRecepcion}</strong>}
           </>
         ) : (
           <>
-            <span><strong>Etapa de revisión.</strong> Los resultados se publican el 28/10/2026 a las 12:00.</span>
-            <strong>Faltan 22 días</strong>
+            <span>
+              <strong>Etapa de revisión.</strong> Los resultados se publican el {fechaCorta(resultados?.fecha)} a las {resultados?.hora}.
+            </span>
+            {diasResultados !== null && (
+              <strong>{diasResultados === 1 ? 'Falta 1 día' : `Faltan ${diasResultados} días`}</strong>
+            )}
           </>
         )}
       </div>
 
-      <p className="mis-trabajos__aviso-demostracion">
-        Los cuatro casos marcados como demostración sirven para probar el detalle de cada estado; no son envíos reales.
-      </p>
-
-      {errorCarga ? (
+      {cargando ? (
+        <>
+          <header className="mis-trabajos__encabezado">
+            <h1>Mis trabajos</h1>
+          </header>
+          <p className="trabajos__panel mis-trabajos__vacio" role="status">Cargando sus trabajos…</p>
+        </>
+      ) : errorCarga ? (
         <>
           <header className="mis-trabajos__encabezado">
             <h1>Mis trabajos</h1>
@@ -119,14 +128,20 @@ export default function MisTrabajos() {
               <h1>Mis trabajos</h1>
               <p>Aún no registra trabajos en esta edición</p>
             </div>
-            <Link className="mis-trabajos__nuevo" to="/nuevo-trabajo">Nuevo trabajo</Link>
+            {recepcionAbierta ? (
+              <Link className="mis-trabajos__nuevo" to="/nuevo-trabajo">Nuevo trabajo</Link>
+            ) : (
+              <button className="mis-trabajos__nuevo" type="button" disabled>
+                Nuevo trabajo (recepción cerrada)
+              </button>
+            )}
           </header>
 
           <section className="trabajos__panel mis-trabajos__estado-vacio" aria-labelledby="mis-trabajos-vacio-titulo">
             <span className="mis-trabajos__icono-vacio" aria-hidden="true">✎</span>
             <h2 id="mis-trabajos-vacio-titulo">Todavía no tiene trabajos registrados</h2>
             <p>
-              Registre su trabajo antes del 30/09/2026 a las 23:59. Puede guardarlo<br />
+              Registre su trabajo antes del {cierre}. Puede guardarlo<br />
               como borrador y completarlo después.
             </p>
             <Link className="mis-trabajos__registrar" to="/nuevo-trabajo">
@@ -142,9 +157,13 @@ export default function MisTrabajos() {
               <h1>Mis trabajos</h1>
               <p>{trabajos.length} trabajo{trabajos.length === 1 ? '' : 's'} registrado{trabajos.length === 1 ? '' : 's'} como autor o coautor</p>
             </div>
-            <button className="mis-trabajos__nuevo" type="button" disabled>
-              Nuevo trabajo (recepción cerrada)
-            </button>
+            {recepcionAbierta ? (
+              <Link className="mis-trabajos__nuevo" to="/nuevo-trabajo">Nuevo trabajo</Link>
+            ) : (
+              <button className="mis-trabajos__nuevo" type="button" disabled>
+                Nuevo trabajo (recepción cerrada)
+              </button>
+            )}
           </header>
 
           <div className="mis-trabajos__herramientas">
@@ -183,14 +202,11 @@ export default function MisTrabajos() {
               {trabajosVisibles.map((trabajo) => (
                 <article className="trabajos__superficie mis-trabajos__tarjeta" key={trabajo.id}>
                   <div className="mis-trabajos__meta">
-                    <span>{trabajo.id}</span>
+                    <span>{trabajo.codigo}</span>
                     <span className={`mis-trabajos__estado mis-trabajos__estado--${trabajo.estado.toLocaleLowerCase().replace(' ', '-')}`}>
                       {trabajo.estado}
                     </span>
                   </div>
-                  {trabajo.esDemostracion && (
-                    <span className="mis-trabajos__etiqueta-demostracion">Demostración</span>
-                  )}
                   <h2>
                     <Link to={`/mis-trabajos/${encodeURIComponent(trabajo.id)}`}>
                       {trabajo.titulo}

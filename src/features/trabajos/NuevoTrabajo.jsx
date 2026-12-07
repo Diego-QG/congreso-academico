@@ -1,8 +1,21 @@
-import { useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getCurrentParticipant } from '../../shared/cuentaServicio';
 import Coautores from './Coautores';
-import { leerBorrador } from './borrador';
+import {
+  actualizarTrabajo,
+  coautorDesdeApi,
+  coautorParaApi,
+  crearTrabajo,
+  cuentaRegresiva,
+  enviarTrabajo,
+  fechaCorta,
+  obtenerEdicion,
+  obtenerEjes,
+  obtenerMiTrabajo,
+  obtenerTipos,
+  recepcionAbierta,
+} from './trabajosServicio';
 import './Trabajos.css';
 import './NuevoTrabajo.css';
 
@@ -14,31 +27,78 @@ function esUrlHttps(valor) {
   }
 }
 
+const FORMULARIO_VACIO = { titulo: '', eje: '', resumen: '', enlace: '' };
+
 export default function NuevoTrabajo() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const idParam = searchParams.get('trabajo');
   const registration = getCurrentParticipant();
-  const claveBorrador = `congreso.trabajo.borrador.${registration?.email || registration?.correo || 'autor'}`;
-  const [borradorGuardado, setBorradorGuardado] = useState(() => leerBorrador(claveBorrador));
-  const quiereEditarBorrador = Boolean(location.state?.editarBorrador);
-  const datosIniciales = quiereEditarBorrador ? borradorGuardado?.formulario : null;
-  const [formulario, setFormulario] = useState({
-    titulo: datosIniciales?.titulo || '',
-    eje: datosIniciales?.eje || '',
-    resumen: datosIniciales?.resumen || '',
-    enlace: datosIniciales?.enlace || '',
-  });
-  const [tipoTrabajo, setTipoTrabajo] = useState(datosIniciales?.tipo || 'Artículo completo');
+  // Trabajo tal como lo devuelve el API (null mientras no se haya guardado).
+  const [trabajo, setTrabajo] = useState(null);
+  const idCargadoRef = useRef(null);
+  const [edicion, setEdicion] = useState(null);
+  const [ejes, setEjes] = useState([]);
+  const [tipos, setTipos] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
+  const [tipoTrabajo, setTipoTrabajo] = useState('');
   const [errores, setErrores] = useState({});
-  const [palabrasClave, setPalabrasClave] = useState(
-    quiereEditarBorrador ? borradorGuardado?.palabrasClave || [] : []
-  );
+  const [palabrasClave, setPalabrasClave] = useState([]);
   const [nuevaPalabra, setNuevaPalabra] = useState('');
-  const [mostrarBorrador, setMostrarBorrador] = useState(
-    Boolean(borradorGuardado) && !quiereEditarBorrador
-  );
+  const [mostrarBorrador, setMostrarBorrador] = useState(false);
   const [errorGuardado, setErrorGuardado] = useState('');
   const [pasoActual, setPasoActual] = useState(1);
   const isAuthor = ['autor', 'ambos'].includes(registration?.rolParticipacion);
+  const quiereEditarBorrador = Boolean(location.state?.editarBorrador);
+
+  // Carga la configuración de la edición y, si la URL trae ?trabajo=ID, ese trabajo.
+  useEffect(() => {
+    if (!isAuthor) return undefined;
+    if (idParam && idParam === idCargadoRef.current) return undefined;
+    let activo = true;
+
+    Promise.all([
+      obtenerEdicion(),
+      obtenerEjes(),
+      obtenerTipos(),
+      idParam ? obtenerMiTrabajo(idParam) : Promise.resolve(null),
+    ])
+      .then(([edicionApi, ejesApi, tiposApi, trabajoApi]) => {
+        if (!activo) return;
+        setEdicion(edicionApi);
+        setEjes(ejesApi);
+        setTipos(tiposApi);
+        idCargadoRef.current = trabajoApi?.id || null;
+        setTrabajo(trabajoApi);
+        setFormulario(trabajoApi ? {
+          titulo: trabajoApi.titulo || '',
+          eje: trabajoApi.eje || '',
+          resumen: trabajoApi.resumen || '',
+          enlace: trabajoApi.documentoUrl || '',
+        } : FORMULARIO_VACIO);
+        setTipoTrabajo(trabajoApi?.tipo || tiposApi[0]?.nombre || '');
+        setPalabrasClave(Array.isArray(trabajoApi?.palabrasClave) ? trabajoApi.palabrasClave : []);
+        setMostrarBorrador(Boolean(trabajoApi) && !quiereEditarBorrador);
+        setPasoActual(1);
+        setErrores({});
+        setErrorGuardado('');
+        setErrorCarga('');
+        setCargando(false);
+      })
+      .catch((error) => {
+        if (!activo) return;
+        setErrorCarga(error.message);
+        setCargando(false);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [idParam, isAuthor, quiereEditarBorrador]);
 
   function agregarPalabraClave(event) {
 
@@ -109,81 +169,105 @@ export default function NuevoTrabajo() {
     }
   }
 
-  function continuarAcoautores() {
+  // Datos del formulario con los nombres que espera el API.
+  function datosParaApi() {
+    return {
+      titulo: formulario.titulo,
+      resumen: formulario.resumen,
+      eje: formulario.eje,
+      tipo: tipoTrabajo,
+      documentoUrl: formulario.enlace,
+      palabrasClave: [...palabrasClave],
+      // Se reenvían los coautores ya guardados para conservarlos tal cual.
+      coautores: (trabajo?.coautores || []).map(coautorDesdeApi).map(coautorParaApi),
+    };
+  }
+
+  // Crea el trabajo (POST) la primera vez y lo actualiza (PATCH) después.
+  async function guardarEnApi() {
+    setGuardando(true);
+    setErrorGuardado('');
+    try {
+      const guardado = trabajo
+        ? await actualizarTrabajo(trabajo.id, datosParaApi())
+        : await crearTrabajo(datosParaApi());
+      idCargadoRef.current = guardado.id;
+      setTrabajo(guardado);
+      if (idParam !== guardado.id) {
+        setSearchParams({ trabajo: guardado.id }, { replace: true });
+      }
+      return guardado;
+    } catch (error) {
+      setErrorGuardado(error.message);
+      return null;
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function continuarAcoautores() {
     const nuevosErrores = obtenerErroresFormulario();
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length > 0) return;
 
-    const borrador = {
-      id: borradorGuardado?.id || `TRB-${new Date().getFullYear()}-${String(Date.now()).slice(-3).padStart(3, '0')}`,
-      estado: 'Borrador',
-      guardadoEn: borradorGuardado?.guardadoEn || new Date().toISOString(),
-      formulario: { ...formulario, tipo: tipoTrabajo },
-      palabrasClave: [...palabrasClave],
-      coautores: borradorGuardado?.coautores || [],
-      autorCorrespondencia: borradorGuardado?.autorCorrespondencia || registration.email,
-    };
-
-    try {
-      window.localStorage.setItem(claveBorrador, JSON.stringify(borrador));
-    } catch {
-      setErrorGuardado('No se pudo guardar el trabajo para continuar. Inténtelo de nuevo.');
-      return;
-    }
-
-    setBorradorGuardado(borrador);
-    setPasoActual(3);
+    const guardado = await guardarEnApi();
+    if (guardado) setPasoActual(3);
   }
 
-  function guardarComoBorrador() {
-    const borrador = {
-      id: borradorGuardado?.id || `TRB-${new Date().getFullYear()}-${String(Date.now()).slice(-3).padStart(3, '0')}`,
-      estado: 'Borrador',
-      guardadoEn: new Date().toISOString(),
-      formulario: { ...formulario, tipo: tipoTrabajo },
-      palabrasClave: [...palabrasClave],
-      coautores: borradorGuardado?.coautores || [],
-      autorCorrespondencia: borradorGuardado?.autorCorrespondencia || registration.email,
-    };
-
-    try {
-      window.localStorage.setItem(claveBorrador, JSON.stringify(borrador));
-    } catch {
-      setErrorGuardado('No se pudo guardar el borrador en este navegador. Inténtelo de nuevo.');
-      return;
-    }
-
-    setBorradorGuardado(borrador);
+  async function guardarComoBorrador() {
+    const guardado = await guardarEnApi();
+    if (!guardado) return;
     setMostrarBorrador(true);
     setErrores({});
-    setErrorGuardado('');
   }
 
   function continuarEditando() {
     setFormulario({
-      titulo: borradorGuardado.formulario.titulo,
-      eje: borradorGuardado.formulario.eje,
-      resumen: borradorGuardado.formulario.resumen,
-      enlace: borradorGuardado.formulario.enlace,
+      titulo: trabajo.titulo || '',
+      eje: trabajo.eje || '',
+      resumen: trabajo.resumen || '',
+      enlace: trabajo.documentoUrl || '',
     });
-    setTipoTrabajo(borradorGuardado.formulario.tipo);
-    setPalabrasClave(borradorGuardado.palabrasClave || []);
+    setTipoTrabajo(trabajo.tipo || tipos[0]?.nombre || '');
+    setPalabrasClave(trabajo.palabrasClave || []);
+    setErrorGuardado('');
+    setPasoActual(1);
     setMostrarBorrador(false);
   }
 
-  function enviarBorrador() {
-    const nuevosErrores = obtenerErroresFormulario(borradorGuardado.formulario, borradorGuardado.palabrasClave);
+  async function enviarBorrador() {
+    const datosTrabajo = {
+      titulo: trabajo.titulo || '',
+      eje: trabajo.eje || '',
+      resumen: trabajo.resumen || '',
+      enlace: trabajo.documentoUrl || '',
+    };
+    const nuevosErrores = obtenerErroresFormulario(datosTrabajo, trabajo.palabrasClave || []);
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length > 0) {
 
       continuarEditando();
       setMostrarBorrador(false);
-
-    } else {
-      
-      setErrorGuardado('El envío al comité todavía no está disponible.');
-
+      return;
     }
+
+    setGuardando(true);
+    setErrorGuardado('');
+    try {
+      const enviado = await enviarTrabajo(trabajo.id);
+      navigate(`/mis-trabajos/${encodeURIComponent(enviado.id)}`);
+    } catch (error) {
+      setErrorGuardado(error.message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  // Coautores guardados (paso 3): se vuelve al resumen del borrador para enviarlo.
+  function alGuardarCoautores(actualizado) {
+    setTrabajo(actualizado);
+    setPasoActual(1);
+    setMostrarBorrador(true);
   }
 
   function actualizarCampo(event) {
@@ -218,23 +302,48 @@ export default function NuevoTrabajo() {
     return <Navigate to="/login" replace />;
   }
 
-  const datosBorrador = borradorGuardado?.formulario;
-  const tieneDatosGenerales = Boolean(datosBorrador?.titulo.trim() && datosBorrador?.eje);
-  const tieneResumenYPalabras = Boolean(datosBorrador?.resumen.trim() && borradorGuardado?.palabrasClave.length >= 3);
-  const tieneEnlaceValido = Boolean(datosBorrador?.enlace && esUrlHttps(datosBorrador.enlace));
+  if (cargando || errorCarga) {
+    return (
+      <section className="nuevo-trabajo">
+        <div className="nuevo-trabajo__contenido">
+          {cargando
+            ? <p className="trabajos__panel nuevo-trabajo__panel" role="status">Cargando el trabajo…</p>
+            : <p className="nuevo-trabajo__error-general" role="alert">{errorCarga}</p>}
+        </div>
+      </section>
+    );
+  }
+
+  const recepcion = edicion?.cronograma?.recepcion;
+  const abierta = recepcionAbierta(edicion);
+  const faltan = cuentaRegresiva(recepcion, '-');
+  const aviso = (
+    <>
+      <span>
+        <strong>{abierta ? 'Recepción abierta.' : 'Recepción cerrada.'}</strong>
+        {' '}{abierta ? 'Cierra' : 'Cerró'} el {fechaCorta(recepcion?.fecha)} a las {recepcion?.hora}.
+      </span>
+      {abierta && faltan && <strong>{faltan}</strong>}
+    </>
+  );
+  const tipoElegido = tipos.find((tipo) => tipo.nombre === tipoTrabajo);
+  const coautoresGuardados = Array.isArray(trabajo?.coautores) ? trabajo.coautores : [];
+  const tieneDatosGenerales = Boolean(trabajo?.titulo?.trim() && trabajo?.eje);
+  const tieneResumenYPalabras = Boolean(trabajo?.resumen?.trim() && (trabajo?.palabrasClave || []).length >= 3);
+  const tieneEnlaceValido = Boolean(trabajo?.documentoUrl && esUrlHttps(trabajo.documentoUrl));
+  const tieneCorrespondencia = Boolean(trabajo?.autorCorrespondencia);
 
   return (
     <section className="nuevo-trabajo">
 
       {!mostrarBorrador && <div className="trabajos__aviso nuevo-trabajo__aviso">
 
-        <span><strong>Recepción abierta.</strong> Cierra el 30/09/2026 a las 23:59.</span>
-        <strong>Faltan 12 días - 04:11 h</strong>
+        {aviso}
 
       </div>}
 
       <div className="nuevo-trabajo__contenido">
-        {mostrarBorrador && borradorGuardado ? (
+        {mostrarBorrador && trabajo ? (
           <div className="nuevo-trabajo__vista-borrador">
 
 
@@ -245,28 +354,27 @@ export default function NuevoTrabajo() {
                 year: 'numeric',
                 hour: '2-digit',
                 minute: '2-digit',
-              }).format(new Date(borradorGuardado.guardadoEn))} · Aún no ha sido enviado al comité.</strong>
+              }).format(new Date(trabajo.updatedAt || Date.now()))} · Aún no ha sido enviado al comité.</strong>
             </div>
 
             <div className="trabajos__aviso nuevo-trabajo__aviso">
-              <span><strong>Recepción abierta.</strong> Cierra el 30/09/2026 a las 23:59.</span>
-              <strong>Faltan 12 días - 04:11 h</strong>
+              {aviso}
             </div>
 
             <header className="nuevo-trabajo__encabezado nuevo-trabajo__encabezado-borrador">
               <div>
                 <div className="nuevo-trabajo__identificador">
-                  <span>{borradorGuardado.id}</span>
-                  <span>Borrador</span>
+                  <span>{trabajo.codigo}</span>
+                  <span>{trabajo.estado}</span>
                 </div>
-                <h1>{datosBorrador.titulo || 'Trabajo sin título'}</h1>
+                <h1>{trabajo.titulo || 'Trabajo sin título'}</h1>
               </div>
               <div className="nuevo-trabajo__acciones">
-                <button className="nuevo-trabajo__boton-borrador-secundario" type="button" onClick={continuarEditando}>
+                <button className="nuevo-trabajo__boton-borrador-secundario" type="button" onClick={continuarEditando} disabled={guardando}>
                   Seguir editando
                 </button>
-                <button className="nuevo-trabajo__boton-continuar" type="button" onClick={enviarBorrador}>
-                  Enviar al comité
+                <button className="nuevo-trabajo__boton-continuar" type="button" onClick={enviarBorrador} disabled={guardando || !abierta}>
+                  {guardando ? 'Enviando…' : 'Enviar al comité'}
                 </button>
 
 
@@ -280,18 +388,18 @@ export default function NuevoTrabajo() {
 
                 <h2>Resumen del borrador</h2>
                 <dl className="nuevo-trabajo__datos-borrador">
-                  <div><dt>Tipo</dt><dd>{datosBorrador.tipo}</dd></div>
-                  <div><dt>Eje temático</dt><dd>{datosBorrador.eje || 'Pendiente de seleccionar'}</dd></div>
-                  <div><dt>Coautores</dt><dd>0 declarados</dd></div>
+                  <div><dt>Tipo</dt><dd>{trabajo.tipo || 'Pendiente de seleccionar'}</dd></div>
+                  <div><dt>Eje temático</dt><dd>{trabajo.eje || 'Pendiente de seleccionar'}</dd></div>
+                  <div><dt>Coautores</dt><dd>{coautoresGuardados.length} declarado{coautoresGuardados.length === 1 ? '' : 's'}</dd></div>
                   <div className="nuevo-trabajo__dato-resumen">
                     <dt>Resumen</dt>
-                    <dd>{datosBorrador.resumen || 'Aún no se ha agregado un resumen.'}</dd>
+                    <dd>{trabajo.resumen || 'Aún no se ha agregado un resumen.'}</dd>
                   </div>
                 </dl>
-                {borradorGuardado.palabrasClave.length > 0 && (
+                {(trabajo.palabrasClave || []).length > 0 && (
                   <div className="nuevo-trabajo__palabras-borrador">
                     <h3>Palabras clave</h3>
-                    <ul>{borradorGuardado.palabrasClave.map((palabra) => <li key={palabra}>{palabra}</li>)}</ul>
+                    <ul>{trabajo.palabrasClave.map((palabra) => <li key={palabra}>{palabra}</li>)}</ul>
                   </div>
                 )}
               </section>
@@ -311,7 +419,9 @@ export default function NuevoTrabajo() {
                     <li className={tieneEnlaceValido ? 'completo' : 'pendiente'}>
                       {tieneEnlaceValido ? '✓' : '•'} Enlace al documento
                     </li>
-                    <li className="pendiente">• Falta confirmar al autor de correspondencia</li>
+                    <li className={tieneCorrespondencia ? 'completo' : 'pendiente'}>
+                      {tieneCorrespondencia ? '✓ Autor de correspondencia confirmado' : '• Falta confirmar al autor de correspondencia'}
+                    </li>
                   </ul>
                 </section>
                 <section className="trabajos__panel nuevo-trabajo__panel nuevo-trabajo__panel--borrador">
@@ -329,10 +439,10 @@ export default function NuevoTrabajo() {
             <p>Paso 1 de 3 · Datos generales</p>
           </div>
           <div className="nuevo-trabajo__acciones">
-            <button className="nuevo-trabajo__boton-borrador" type="button" onClick={guardarComoBorrador}>
-              Guardar como borrador
+            <button className="nuevo-trabajo__boton-borrador" type="button" onClick={guardarComoBorrador} disabled={guardando || !abierta}>
+              {guardando ? 'Guardando…' : 'Guardar como borrador'}
             </button>
-            <button className="nuevo-trabajo__boton-continuar" type="submit" form="nuevo-trabajo-formulario">
+            <button className="nuevo-trabajo__boton-continuar" type="submit" form="nuevo-trabajo-formulario" disabled={guardando || !abierta}>
               Continuar a coautores
             </button>
           </div>
@@ -400,9 +510,9 @@ export default function NuevoTrabajo() {
               <div className="nuevo-trabajo__campo">
                 <label htmlFor="trabajo-tipo">Tipo de trabajo *</label>
                 <select className="trabajos__campo-control" id="trabajo-tipo" name="tipo" value={tipoTrabajo} onChange={(event) => setTipoTrabajo(event.target.value)}>
-                  <option value="Artículo completo">Artículo completo</option>
-                  <option value="Resumen extendido">Resumen extendido</option>
-                  <option value="Póster">Póster</option>
+                  {tipos.map((tipo) => (
+                    <option key={tipo.id} value={tipo.nombre}>{tipo.nombre}</option>
+                  ))}
                 </select>
               </div>
 
@@ -418,12 +528,9 @@ export default function NuevoTrabajo() {
                   aria-describedby={errores.eje ? 'error-trabajo-eje' : undefined}
                 >
                   <option value="">Seleccione un eje</option>
-                  <option value="Inteligencia artificial y datos">Inteligencia artificial y datos</option>
-                  <option value="Ingeniería de software">Ingeniería de software</option>
-                  <option value="Sostenibilidad y ciudad">Sostenibilidad y ciudad</option>
-                  <option value="Innovación y emprendimiento">Innovación y emprendimiento</option>
-                  <option value="Salud y sociedad">Salud y sociedad</option>
-                  <option value="Economía y mercados">Economía y mercados</option>
+                  {ejes.map((eje) => (
+                    <option key={eje.id} value={eje.nombre}>{eje.nombre}</option>
+                  ))}
                 </select>
                 {errores.eje && <small id="error-trabajo-eje" className="nuevo-trabajo__error-campo">{errores.eje}</small>}
               </div>
@@ -505,7 +612,11 @@ export default function NuevoTrabajo() {
             )}
             <section className="trabajos__panel nuevo-trabajo__panel">
               <h2>Requisitos del tipo elegido</h2>
-              <p>Artículo completo · hasta 8 000 palabras · PDF con plantilla IEEE · admite hasta 4 coautores.</p>
+              <p>
+                {tipoElegido
+                  ? `${tipoElegido.nombre} · hasta ${tipoElegido.extension} · ${tipoElegido.formato} · admite hasta ${tipoElegido.maximo} coautores.`
+                  : 'Seleccione un tipo de trabajo para ver sus requisitos.'}
+              </p>
               <small>Puede cambiar el tipo mientras el trabajo esté en borrador.</small>
             </section>
 
@@ -520,8 +631,9 @@ export default function NuevoTrabajo() {
         ) : (
           <Coautores
             integrado
+            trabajoIntegrado={trabajo}
             onVolver={() => setPasoActual(1)}
-            onBorradorActualizado={setBorradorGuardado}
+            onBorradorActualizado={alGuardarCoautores}
           />
         )}
           </>
