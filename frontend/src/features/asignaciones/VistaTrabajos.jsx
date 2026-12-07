@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { EJES, ESTADOS, TIPOS } from './constantes';
 import { norm, paginar, plural } from './utilidades';
 import { Paginacion, Vacio } from './Comunes';
@@ -155,7 +156,13 @@ export function Trabajos({ d, irA }) {
                             </button>
                           )}
                         </td>
-                        <td><span className={`h4-badge ${x.estado === 'En revisión' ? 'revision' : x.estado}`}>{x.estado}</span></td>
+                        <td>
+                          <span className={`h4-badge ${x.estado === 'En revisión' ? 'revision' : x.estado}`}>{x.estado}</span>
+                          {/* Con revisiones entregadas, el comité revisa el consolidado y decide (HU-5). */}
+                          {x.entregadas > 0 && (
+                            <Link className="h4-link" to={`/comite/trabajos/${x.id}/consolidado`} aria-label={`Ver consolidado y dictamen de ${x.codigo}`}> Consolidado</Link>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}

@@ -22,11 +22,6 @@
   text-decoration: underline;
 }
 
-.detalle-trabajo__aviso-demostracion {
-  margin: 0 0 12px;
-  color: #756b66;
-  font-size: 10px;
-}
 
 .detalle-trabajo__encabezado {
   display: flex;
@@ -132,6 +127,37 @@
   color: #fff;
   font: 600 11px 'Inter', sans-serif;
   cursor: not-allowed;
+}
+
+/* Retirar: acción secundaria con el mismo tamaño que los demás botones del encabezado. */
+.detalle-trabajo__retirar {
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 1px solid #7a2231;
+  border-radius: 2px;
+  background: #fff;
+  color: #7a2231;
+  font: 600 11px 'Inter', sans-serif;
+  cursor: pointer;
+}
+
+.detalle-trabajo__retirar:hover:not(:disabled) {
+  background: #f6eef0;
+}
+
+.detalle-trabajo__retirar:disabled {
+  border-color: #c9b8bc;
+  color: #c9b8bc;
+  cursor: not-allowed;
+}
+
+.detalle-trabajo__error {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-left: 3px solid #b3261e;
+  background: #fdecea;
+  color: #8c1d18;
+  font-size: 13px;
 }
 
 .detalle-trabajo__acciones {

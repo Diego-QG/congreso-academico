@@ -1,5 +1,6 @@
 import { apiRequest } from '../../shared/api';
 import { getAccessToken } from '../../shared/cuentaServicio';
+import { establecerConfiguracionEdicion } from './constantes';
 
 function pedir(ruta, opciones = {}) {
   const token = getAccessToken();
@@ -9,14 +10,23 @@ function pedir(ruta, opciones = {}) {
   return apiRequest(`/asignaciones${ruta}`, { ...opciones, token });
 }
 
-// Trabajos y revisores también salen del API: la pantalla no guarda listas propias.
+// Trabajos, revisores y la configuración de la edición (ejes, tipos y cierre de la
+// revisión, HU-2) también salen del API: la pantalla no guarda listas propias.
 export async function cargarAsignaciones() {
-  const [asignaciones, historial, trabajos, revisores] = await Promise.all([
+  const [asignaciones, historial, trabajos, revisores, ejes, tipos, fechas] = await Promise.all([
     pedir(''),
     pedir('/historial'),
     apiRequest('/trabajos'),
-    apiRequest('/revisores')
+    apiRequest('/revisores'),
+    apiRequest('/edicion/ejes'),
+    apiRequest('/edicion/tipos'),
+    apiRequest('/edicion/fechas')
   ]);
+  establecerConfiguracionEdicion({
+    cierre: fechas.cronograma.revision.fecha,
+    ejes: ejes.items.map((e) => e.nombre),
+    tipos: tipos.items.map((t) => t.nombre)
+  });
   return { asignaciones, historial, trabajos, revisores };
 }
 

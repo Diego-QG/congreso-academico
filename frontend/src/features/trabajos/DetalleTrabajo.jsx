@@ -1,90 +1,76 @@
-import { Link, Navigate, useParams } from 'react-router-dom';
-import seed from '../../data/seed.json';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useRevisiones } from '../revisiones/revisionesContexto';
-import { obtenerCriterios } from '../revisiones/revisionesServicio';
 import { calcularConsolidado, unDecimal } from '../revisiones/consolidado';
 import { usePrograma } from '../programa/programaContexto';
 import { horaDeTrabajo } from '../programa/programaServicio';
 import { formatoFecha } from '../../shared/fechas';
-import { TRABAJOS_DEMOSTRACION } from './trabajosDemostracion';
+import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import { getCurrentParticipant } from '../../shared/cuentaServicio';
+import {
+  autoresDeTrabajo,
+  correoCorrespondencia,
+  fechaCorta,
+  fechaLegible,
+  obtenerCriterios,
+  obtenerDictamenPublicado,
+  obtenerEdicion,
+  obtenerMiTrabajo,
+  recepcionAbierta,
+  retirarTrabajo,
+} from './trabajosServicio';
 import './Trabajos.css';
 import './DetalleTrabajo.css';
 
-const CRITERIOS = obtenerCriterios();
-
-function fechaLegible(fecha, incluirHora = false) {
-  if (!fecha) return '';
-  const valor = new Date(fecha);
-  if (Number.isNaN(valor.getTime())) return '';
-  const opciones = incluirHora
-    ? { dateStyle: 'short', timeStyle: 'short' }
-    : { dateStyle: 'short' };
-  return new Intl.DateTimeFormat('es-PE', opciones).format(valor);
-}
-
-function leerTrabajo(claveBorrador, trabajoId, registration) {
-  let contenido;
-  try {
-    contenido = window.localStorage.getItem(claveBorrador);
-  } catch {
-    return { trabajo: null, error: 'No se pudo acceder al trabajo guardado en este navegador.' };
-  }
-
-  if (!contenido) return { trabajo: null, error: '' };
-
-  let borrador;
-  try {
-    borrador = JSON.parse(contenido);
-  } catch {
-    return { trabajo: null, error: 'Los datos guardados del trabajo están dañados y no se pudieron cargar.' };
-  }
-
-  if (!borrador?.formulario || typeof borrador.formulario !== 'object') {
-    return { trabajo: null, error: 'El trabajo guardado no tiene un formato válido.' };
-  }
-
-  if (borrador.id !== trabajoId) return { trabajo: null, error: '' };
-
-  const autores = [
-    {
-      nombre: `${registration?.nombres || ''} ${registration?.apellidos || ''}`.trim(),
-      correo: registration?.email || registration?.correo || '',
-      institucion: registration?.institucion || 'Universidad de Lima',
-    },
-    ...(Array.isArray(borrador.coautores) ? borrador.coautores : []),
-  ].filter((autor) => autor.nombre);
-
-  return {
-    trabajo: {
-      ...borrador,
-      autores,
-      estado: borrador.estado || 'Borrador',
-      formulario: borrador.formulario,
-      palabrasClave: Array.isArray(borrador.palabrasClave) ? borrador.palabrasClave : [],
-    },
-    error: '',
-  };
-}
-
 export default function DetalleTrabajo() {
   const { trabajoId } = useParams();
+  const navigate = useNavigate();
   const registration = getCurrentParticipant();
+  const isAuthor = ['autor', 'ambos'].includes(registration?.rolParticipacion);
   const revisionesContexto = useRevisiones();
   const programaContexto = usePrograma();
+  const [datos, setDatos] = useState({
+    trabajo: null, dictamen: null, criterios: [], edicion: null,
+  });
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
+  const [confirmarRetiro, setConfirmarRetiro] = useState(false);
+  const [retirando, setRetirando] = useState(false);
+  const [errorAccion, setErrorAccion] = useState('');
 
-  if (!['autor', 'ambos'].includes(registration?.rolParticipacion)) {
+  useEffect(() => {
+    if (!isAuthor) return undefined;
+    let activo = true;
+    Promise.all([
+      obtenerMiTrabajo(trabajoId),
+      obtenerDictamenPublicado(trabajoId),
+      obtenerCriterios(),
+      obtenerEdicion(),
+    ])
+      .then(([trabajoApi, dictamenApi, criteriosApi, edicionApi]) => {
+        if (!activo) return;
+        setDatos({ trabajo: trabajoApi, dictamen: dictamenApi, criterios: criteriosApi, edicion: edicionApi });
+        setError(null);
+        setCargando(false);
+      })
+      .catch((errorApi) => {
+        if (!activo) return;
+        setError(errorApi);
+        setCargando(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [trabajoId, isAuthor]);
+
+  if (!isAuthor) {
     return <Navigate to="/login" replace />;
   }
 
-  const correo = registration.email || registration.correo || 'autor';
-  const claveBorrador = `congreso.trabajo.borrador.${correo}`;
-  const trabajoDemostracion = TRABAJOS_DEMOSTRACION.find((item) => item.id === trabajoId);
-  const { trabajo, error } = trabajoDemostracion
-    ? { trabajo: trabajoDemostracion, error: '' }
-    : leerTrabajo(claveBorrador, trabajoId, registration);
+  const { trabajo, dictamen, criterios, edicion } = datos;
 
-  if (error || !trabajo) {
+  if (cargando || error || !trabajo) {
+    const noExiste = !cargando && (!error || ['WORK_NOT_FOUND', 'NOT_FOUND'].includes(error.code));
     return (
       <section className="detalle-trabajo">
         <nav className="detalle-trabajo__miga" aria-label="Ruta de navegación">
@@ -92,61 +78,83 @@ export default function DetalleTrabajo() {
           <span aria-hidden="true">›</span>
           <span>Detalle del trabajo</span>
         </nav>
-        <div className="detalle-trabajo__no-disponible" role={error ? 'alert' : 'status'}>
-          <h1>{error ? 'No se pudo cargar el trabajo' : 'Trabajo no disponible'}</h1>
-          <p>{error || 'El trabajo ya no está guardado en este navegador o no pertenece a su cuenta.'}</p>
-          <Link to="/mis-trabajos">Volver a Mis trabajos</Link>
+        <div className="detalle-trabajo__no-disponible" role={error && !noExiste ? 'alert' : 'status'}>
+          {cargando ? (
+            <h1>Cargando el trabajo…</h1>
+          ) : (
+            <>
+              <h1>{noExiste ? 'Trabajo no disponible' : 'No se pudo cargar el trabajo'}</h1>
+              <p>{noExiste ? 'El trabajo no existe o no pertenece a su cuenta.' : error.message}</p>
+              <Link to="/mis-trabajos">Volver a Mis trabajos</Link>
+            </>
+          )}
         </div>
       </section>
     );
   }
 
+  async function retirar() {
+    setRetirando(true);
+    setErrorAccion('');
+    try {
+      await retirarTrabajo(trabajo.id);
+      navigate('/mis-trabajos', { replace: true });
+    } catch (errorApi) {
+      setErrorAccion(errorApi.message);
+      setConfirmarRetiro(false);
+      setRetirando(false);
+    }
+  }
+
   const enRevision = trabajo.estado === 'En revisión';
   const soloLectura = trabajo.estado === 'Enviado';
-  const trabajoSistema = seed.trabajos.find((item) => item.codigo === trabajo.id);
-  const dictamen = revisionesContexto?.dictamenes.find(
-    (item) => item.trabajoId === trabajoSistema?.id
-  ) || trabajo.dictamen;
-  const dictamenPublicado = Boolean(dictamen && dictamen.estado !== 'borrador');
+  const abierta = recepcionAbierta(edicion);
+  // Borrador y Enviado se pueden editar o retirar mientras la recepción siga abierta.
+  const editable = abierta && ['Borrador', 'Enviado'].includes(trabajo.estado);
+  const cronograma = edicion?.cronograma || {};
+  const cierreRecepcion = `${fechaCorta(cronograma.recepcion?.fecha)} a las ${cronograma.recepcion?.hora || ''}`;
+  const fechaResultados = fechaCorta(cronograma.resultados?.fecha);
+  const dictamenPublicado = Boolean(dictamen && dictamen.estado === 'publicado');
   const decisionAceptada = dictamenPublicado
     && ['aceptado', 'aceptado_con_observaciones'].includes(dictamen.decision);
   const aceptado = trabajo.estado === 'Aceptado' || decisionAceptada;
   const rechazado = trabajo.estado === 'Rechazado'
     || (dictamenPublicado && dictamen.decision === 'rechazado');
-  const revisionesEnviadas = trabajoSistema
+  const revisionesEnviadas = trabajo
     ? (revisionesContexto?.revisiones || []).filter(
-      (revision) => revision.trabajoId === trabajoSistema.id && revision.estado === 'enviada'
+      (revision) => revision.trabajoId === trabajo.id && revision.estado === 'enviada'
     )
     : [];
-  const consolidado = calcularConsolidado(revisionesEnviadas, CRITERIOS);
+  const consolidado = calcularConsolidado(revisionesEnviadas, criterios);
   const sesiones = programaContexto?.sesiones || [];
-  const sesionAsignada = trabajoSistema && programaContexto?.programa.publicado
-    ? sesiones.find((sesion) => sesion.trabajos.includes(trabajoSistema.id))
+  const sesionAsignada = trabajo && programaContexto?.programa.publicado
+    ? sesiones.find((sesion) => sesion.trabajos.includes(trabajo.id))
     : null;
-  const posicionEnSesion = sesionAsignada?.trabajos.indexOf(trabajoSistema.id) ?? -1;
-  const fechaEnvio = fechaLegible(trabajo.enviadoEn, true);
-  const fechaGuardado = fechaLegible(trabajo.guardadoEn, true);
-  const autorCorrespondencia = trabajo.autorCorrespondencia
+  const posicionEnSesion = sesionAsignada?.trabajos.indexOf(trabajo.id) ?? -1;
+  // El API guarda la fecha del último cambio: al enviar, coincide con la fecha de envío.
+  const fechaEnvio = trabajo.estado === 'Borrador' ? '' : fechaLegible(trabajo.updatedAt, true);
+  const fechaGuardado = fechaLegible(trabajo.updatedAt, true);
+  const autorCorrespondencia = correoCorrespondencia(trabajo)
     || registration.email
     || registration.correo;
+  const autores = autoresDeTrabajo(trabajo);
+  const palabrasClave = Array.isArray(trabajo.palabrasClave) ? trabajo.palabrasClave : [];
 
   return (
     <section className="detalle-trabajo">
       <nav className="detalle-trabajo__miga" aria-label="Ruta de navegación">
         <Link to="/mis-trabajos">Mis trabajos</Link>
         <span aria-hidden="true">›</span>
-        <span>{trabajo.id}</span>
+        <span>{trabajo.codigo}</span>
       </nav>
 
-      {trabajo.esDemostracion && (
-        <p className="detalle-trabajo__aviso-demostracion">
-          Caso de demostración: este estado no representa un envío real.
-        </p>
+      {errorAccion && (
+        <p className="detalle-trabajo__error" role="alert">{errorAccion}</p>
       )}
 
-      {soloLectura && (
+      {soloLectura && !abierta && (
         <div className="detalle-trabajo__aviso-cerrado" role="status">
-          <strong>La recepción cerró el 30/09/2026 a las 23:59.</strong>
+          <strong>La recepción cerró el {cierreRecepcion}.</strong>
           <span>Este trabajo se muestra en modo lectura y ya no admite cambios. Si necesita corregir un dato, escriba al comité organizador.</span>
         </div>
       )}
@@ -154,19 +162,37 @@ export default function DetalleTrabajo() {
       <header className="detalle-trabajo__encabezado">
         <div className="detalle-trabajo__titulo">
           <div className="detalle-trabajo__identificador">
-            <span>{trabajo.id}</span>
+            <span>{trabajo.codigo}</span>
             <span className={`detalle-trabajo__estado${soloLectura ? ' detalle-trabajo__estado--enviado' : enRevision ? ' detalle-trabajo__estado--revision' : aceptado ? ' detalle-trabajo__estado--aceptado' : rechazado ? ' detalle-trabajo__estado--rechazado' : ''}`}>
               {trabajo.estado}
             </span>
-            {soloLectura && <span className="detalle-trabajo__solo-lectura">Solo lectura</span>}
+            {soloLectura && !abierta && <span className="detalle-trabajo__solo-lectura">Solo lectura</span>}
           </div>
-          <h1>{trabajo.formulario.titulo?.trim() || 'Trabajo sin título'}</h1>
+          <h1>{trabajo.titulo?.trim() || 'Trabajo sin título'}</h1>
         </div>
         <div className="detalle-trabajo__acciones">
-        {soloLectura && (
+        {soloLectura && !abierta && (
           <button className="detalle-trabajo__editar" type="button" disabled>
             Editar (no disponible)
           </button>
+        )}
+        {editable && (
+          <>
+            <button
+              className="detalle-trabajo__retirar"
+              type="button"
+              onClick={() => setConfirmarRetiro(true)}
+              disabled={retirando}
+            >
+              {retirando ? 'Retirando…' : 'Retirar trabajo'}
+            </button>
+            <Link
+              className="detalle-trabajo__presentacion"
+              to={`/nuevo-trabajo?trabajo=${encodeURIComponent(trabajo.id)}`}
+            >
+              Seguir editando
+            </Link>
+          </>
         )}
         {aceptado && (
           sesionAsignada ? (
@@ -190,11 +216,11 @@ export default function DetalleTrabajo() {
               <dl className="detalle-trabajo__metadatos">
                 <div>
                   <dt>Tipo</dt>
-                  <dd>{trabajo.formulario.tipo || 'No especificado'}</dd>
+                  <dd>{trabajo.tipo || 'No especificado'}</dd>
                 </div>
                 <div>
                   <dt>Eje temático</dt>
-                  <dd>{trabajo.formulario.eje || 'No especificado'}</dd>
+                  <dd>{trabajo.eje || 'No especificado'}</dd>
                 </div>
                 <div>
                   <dt>Enviado</dt>
@@ -203,17 +229,17 @@ export default function DetalleTrabajo() {
               </dl>
               <div className="detalle-trabajo__resumen">
                 <h3>Resumen</h3>
-                <p>{trabajo.formulario.resumen?.trim() || 'No se registró un resumen para este trabajo.'}</p>
+                <p>{trabajo.resumen?.trim() || 'No se registró un resumen para este trabajo.'}</p>
               </div>
-              {trabajo.palabrasClave.length > 0 && (
+              {palabrasClave.length > 0 && (
                 <ul className="detalle-trabajo__etiquetas" aria-label="Palabras clave">
-                  {trabajo.palabrasClave.map((palabra) => <li key={palabra}>{palabra}</li>)}
+                  {palabrasClave.map((palabra) => <li key={palabra}>{palabra}</li>)}
                 </ul>
               )}
               <div className="detalle-trabajo__autores-lectura">
                 <h3>Coautores</h3>
                 <p>
-                  {trabajo.autores.map((autor, index) => (
+                  {autores.map((autor, index) => (
                     <span key={autor.correo || autor.nombre}>
                       {index > 0 && ' · '}
                       {autor.nombre}
@@ -230,11 +256,15 @@ export default function DetalleTrabajo() {
           <aside className="detalle-trabajo__lateral">
             <section className="trabajos__panel detalle-trabajo__panel detalle-trabajo__campos-bloqueados">
               <span className="detalle-trabajo__sobrelinea">Campos bloqueados</span>
-              <p>Título, tipo, eje temático, resumen, palabras clave, coautores y enlace al documento.</p>
+              <p>
+                {abierta
+                  ? `Puede editarlo o retirarlo hasta el ${cierreRecepcion}. Si lo edita, vuelve a borrador y debe enviarlo otra vez.`
+                  : 'Título, tipo, eje temático, resumen, palabras clave, coautores y enlace al documento.'}
+              </p>
             </section>
             <section className="trabajos__panel detalle-trabajo__panel detalle-trabajo__que-sigue">
               <span className="detalle-trabajo__sobrelinea">Qué sigue</span>
-              <p>El comité asignará revisores. Recibirá un correo cuando se publique la decisión, el 28/10/2026.</p>
+              <p>El comité asignará revisores. Recibirá un correo cuando se publique la decisión, el {fechaResultados}.</p>
             </section>
           </aside>
         </div>
@@ -281,7 +311,7 @@ export default function DetalleTrabajo() {
               {consolidado.filas.length > 0 ? (
                 <>
                   <dl>
-                    {CRITERIOS.map((criterio, index) => (
+                    {criterios.map((criterio, index) => (
                       <div key={criterio.id}>
                         <dt>{criterio.nombre} ({criterio.peso} %)</dt>
                         <dd>{unDecimal(consolidado.promedioPorCriterio[index])}</dd>
@@ -348,7 +378,7 @@ export default function DetalleTrabajo() {
               {consolidado.filas.length > 0 ? (
                 <>
                   <dl>
-                    {CRITERIOS.map((criterio, index) => (
+                    {criterios.map((criterio, index) => (
                       <div key={criterio.id}>
                         <dt>{criterio.nombre} ({criterio.peso} %)</dt>
                         <dd>{unDecimal(consolidado.promedioPorCriterio[index])}</dd>
@@ -370,7 +400,7 @@ export default function DetalleTrabajo() {
               <p>
                 Puede solicitar una aclaración al comité organizador dentro de los 5 días siguientes a la publicación.
               </p>
-              <a href={`mailto:congreso@ulima.edu.pe?subject=${encodeURIComponent(`Aclaración de dictamen · ${trabajo.id}`)}`}>
+              <a href={`mailto:congreso@ulima.edu.pe?subject=${encodeURIComponent(`Aclaración de dictamen · ${trabajo.codigo}`)}`}>
                 Escribir al comité
               </a>
             </section>
@@ -384,11 +414,11 @@ export default function DetalleTrabajo() {
             <dl className="detalle-trabajo__metadatos">
               <div>
                 <dt>Tipo</dt>
-                <dd>{trabajo.formulario.tipo || 'No especificado'}</dd>
+                <dd>{trabajo.tipo || 'No especificado'}</dd>
               </div>
               <div>
                 <dt>Eje temático</dt>
-                <dd>{trabajo.formulario.eje || 'No especificado'}</dd>
+                <dd>{trabajo.eje || 'No especificado'}</dd>
               </div>
               <div>
                 <dt>{enRevision ? 'Enviado' : 'Guardado'}</dt>
@@ -397,11 +427,11 @@ export default function DetalleTrabajo() {
             </dl>
             <div className="detalle-trabajo__resumen">
               <h3>Resumen</h3>
-              <p>{trabajo.formulario.resumen?.trim() || 'No se registró un resumen para este trabajo.'}</p>
+              <p>{trabajo.resumen?.trim() || 'No se registró un resumen para este trabajo.'}</p>
             </div>
-            {trabajo.palabrasClave.length > 0 && (
+            {palabrasClave.length > 0 && (
               <ul className="detalle-trabajo__etiquetas" aria-label="Palabras clave">
-                {trabajo.palabrasClave.map((palabra) => <li key={palabra}>{palabra}</li>)}
+                {palabrasClave.map((palabra) => <li key={palabra}>{palabra}</li>)}
               </ul>
             )}
           </section>
@@ -409,7 +439,7 @@ export default function DetalleTrabajo() {
           <section className="trabajos__panel detalle-trabajo__panel detalle-trabajo__autores">
             <h2>Autores</h2>
             <ul>
-              {trabajo.autores.map((autor) => (
+              {autores.map((autor) => (
                 <li key={autor.correo || autor.nombre}>
                   <span>
                     <strong>{autor.nombre}</strong>
@@ -432,7 +462,7 @@ export default function DetalleTrabajo() {
             <h2>{enRevision ? 'En revisión' : 'Borrador'}</h2>
             <p>
               {enRevision
-                ? 'La retroalimentación se mostrará aquí cuando el comité publique la decisión, el 28/10/2026 a las 12:00.'
+                ? `La retroalimentación se mostrará aquí cuando el comité publique la decisión, el ${fechaResultados} a las ${cronograma.resultados?.hora || ''}.`
                 : 'Este trabajo todavía no se ha enviado al comité. Puede continuar editándolo desde Nuevo trabajo.'}
             </p>
           </section>
@@ -452,7 +482,7 @@ export default function DetalleTrabajo() {
                   </li>
                   <li>
                     <strong>Publicación de resultados</strong>
-                    <span>28/10/2026</span>
+                    <span>{fechaResultados}</span>
                   </li>
                 </>
               ) : (
@@ -466,6 +496,16 @@ export default function DetalleTrabajo() {
         </aside>
       </div>
       )}
+
+      <DialogoConfirmacion
+        abierto={confirmarRetiro}
+        titulo="¿Retirar este trabajo?"
+        mensaje={`Se eliminará «${trabajo.titulo?.trim() || trabajo.codigo}» de sus trabajos. Esta acción no se puede deshacer.`}
+        textoConfirmar={retirando ? 'Retirando…' : 'Retirar trabajo'}
+        textoCancelar="Cancelar"
+        onConfirmar={retirar}
+        onCancelar={() => setConfirmarRetiro(false)}
+      />
     </section>
   );
 }
