@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRevisiones } from "./revisionesContexto";
-import { obtenerAsignacionesDeRevisor, obtenerRevisorActual, obtenerTrabajo } from "./revisionesServicio";
+import { obtenerAsignacionesDeRevisor, obtenerCierreRevision, obtenerRevisorActual, obtenerTrabajo } from "./revisionesServicio";
 import { TEXTO_RECOMENDACION } from "./consolidado";
 import { diasHasta, formatoFecha, textoDias } from "../../shared/fechas";
 import ilustracionVacia from "../../assets/ilustraciones/vacio-bandeja.svg";
@@ -82,8 +82,8 @@ export default function BandejaRevisor() {
 
   const total = (f) => asignaciones.filter((a) => pasaFiltro(a, f)).length;
   const visibles = asignaciones.filter((a) => pasaFiltro(a, filtro));
-  // Fecha de cierre: el plazo más tardío de las asignaciones (hasta que la edición la guarde).
-  const cierre = asignaciones.reduce((max, a) => (a.fecha > max ? a.fecha : max), "");
+  // Cierre de la etapa de revisión, según las fechas de la edición (HU-2).
+  const cierre = obtenerCierreRevision();
 
   if (asignaciones.length === 0) {
     return (

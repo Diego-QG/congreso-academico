@@ -190,6 +190,13 @@ function CriteriosEvaluacion() {
             </div>
           ) : null}
 
+          {/* Los cambios se envían juntos al API: hasta guardar, solo están en esta pantalla. */}
+          {cambios !== null ? (
+            <div className="aviso-error aviso-separado" role="status">
+              <strong>Cambios sin guardar.</strong> Pulse «Guardar criterios» para registrarlos; si sale o recarga la página, se pierden.
+            </div>
+          ) : null}
+
           <div className="tabla-contenedor">
             <table className="tabla">
               <thead>
@@ -288,7 +295,7 @@ function CriteriosEvaluacion() {
       <DialogoConfirmacion
         abierto={porEliminar !== null}
         titulo="¿Eliminar el criterio?"
-        mensaje={porEliminar ? `Se eliminará «${porEliminar.nombre}». Esta acción no se puede deshacer.` : ''}
+        mensaje={porEliminar ? `Se quitará «${porEliminar.nombre}» de la lista. El cambio se registra al pulsar «Guardar criterios».` : ''}
         textoConfirmar="Eliminar"
         onConfirmar={() => eliminarCriterio(porEliminar.id)}
         onCancelar={() => setPorEliminar(null)}

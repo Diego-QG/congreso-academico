@@ -35,18 +35,22 @@ export async function cargarDatosRevision() {
   // Sin sesión, o con una cuenta que no es de comité ni de revisor (autor), estas
   // pantallas no aplican y el API respondería 401/403: no se pide nada.
   if (!getAccessToken() || (!esComite && !esRevisor)) {
-    datos = { criterios: [], trabajos: [], revisores: [], revisiones: [], revisorActual: null };
+    datos = { criterios: [], trabajos: [], revisores: [], revisiones: [], revisorActual: null, cierreRevision: '' };
     return { revisiones: [], dictamenes: [] };
   }
-  const [revisiones, dictamenes, criterios, trabajos, revisores, revisorActual] = await Promise.all([
+  const [revisiones, dictamenes, criterios, trabajos, revisores, revisorActual, fechas] = await Promise.all([
     pedir('/revisiones'),
     esComite ? pedir('/dictamenes') : [],
     pedir('/edicion/criterios'),
     pedir('/trabajos'),
     pedir('/revisores'),
     esRevisor ? cargarRevisorActual() : null,
+    pedir('/edicion/fechas'),
   ]);
-  datos = { criterios: criterios.items ?? criterios, trabajos, revisores, revisiones, revisorActual };
+  datos = {
+    criterios: criterios.items ?? criterios, trabajos, revisores, revisiones, revisorActual,
+    cierreRevision: fechas.cronograma.revision.fecha,
+  };
   return { revisiones, dictamenes };
 }
 
@@ -124,4 +128,9 @@ export function guardarDictamenEnApi(dictamen) {
       publicar: dictamen.estado === 'publicado',
     },
   });
+}
+
+// Cierre de la etapa de revisión configurado por el comité (HU-2).
+export function obtenerCierreRevision() {
+  return datos.cierreRevision;
 }
