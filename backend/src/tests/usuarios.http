@@ -1,0 +1,49 @@
+@api = http://localhost:3005
+
+### Estado
+GET {{api}}/
+
+### Registro (201)
+POST {{api}}/usuarios/register
+Content-Type: application/json
+
+{
+  "nombres": "Ana",
+  "apellidos": "Prueba",
+  "email": "20200001@aloe.ulima.edu.pe",
+  "institucion": "Universidad de Lima",
+  "rolParticipacion": "autor",
+  "password": "Prueba123",
+  "aceptaBases": true
+}
+
+### Login (200)
+# @name login
+POST {{api}}/usuarios/login
+Content-Type: application/json
+
+{ "email": "20200001@aloe.ulima.edu.pe", "password": "Prueba123" }
+
+### Mi perfil
+GET {{api}}/usuarios/me
+Authorization: Bearer {{login.response.body.token}}
+
+### Actualizar perfil
+PUT {{api}}/usuarios/me
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "nombres": "Ana María", "apellidos": "Prueba", "institucion": "Universidad de Lima", "lineasInteres": ["Ingeniería de software"] }
+
+### Cambiar contraseña
+PUT {{api}}/usuarios/me/password
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{ "passwordActual": "Prueba123", "passwordNueva": "Prueba456" }
+
+### Pedir recuperación
+POST {{api}}/usuarios/password-recovery
+Content-Type: application/json
+
+{ "email": "20200001@aloe.ulima.edu.pe" }

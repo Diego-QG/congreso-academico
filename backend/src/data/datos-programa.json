@@ -1,0 +1,79 @@
+{
+  "_comentario": "Datos iniciales de la HU-6 y de los dictámenes que lee. Tomados de frontend/src/data/seed.json. Los trabajos y revisores salen de datos-iniciales.json (los mismos que usa la HU-4).",
+  "programa": {
+    "id": 1,
+    "publicado": true,
+    "fechaPublicacion": "2026-10-30",
+    "dias": [
+      "2026-11-12",
+      "2026-11-13"
+    ],
+    "salas": [
+      "A-101",
+      "B-201",
+      "C-305"
+    ],
+    "jornadaInicio": "08:00",
+    "jornadaFin": "19:00"
+  },
+  "dictamenes": [
+    {
+      "trabajoId": "T051",
+      "decision": "aceptado",
+      "retroalimentacion": "Trabajo aceptado. Felicitaciones; considere los comentarios de los revisores para su presentación.",
+      "fecha": "2026-10-10",
+      "estado": "publicado"
+    },
+    {
+      "trabajoId": "T057",
+      "decision": "rechazado",
+      "retroalimentacion": "El trabajo no fue aceptado en esta edición. Le recomendamos fortalecer la metodología y citar todas sus fuentes.",
+      "fecha": "2026-10-10",
+      "estado": "publicado"
+    }
+  ],
+  "sesiones": [
+    {
+      "nombre": "Inteligencia artificial aplicada",
+      "eje": "Inteligencia artificial y datos",
+      "fecha": "2026-11-12",
+      "horaInicio": "09:00",
+      "horaFin": "10:30",
+      "sala": "A-101",
+      "moderador": "Dra. Ana Salazar Bermúdez",
+      "trabajos": []
+    },
+    {
+      "nombre": "Sostenibilidad y ciudad",
+      "eje": "Sostenibilidad y ciudad",
+      "fecha": "2026-11-12",
+      "horaInicio": "11:00",
+      "horaFin": "12:30",
+      "sala": "B-201",
+      "moderador": "Mg. Carmen Effio Vargas",
+      "trabajos": [
+        "T051"
+      ]
+    },
+    {
+      "nombre": "Innovación y emprendimiento",
+      "eje": "Innovación y emprendimiento",
+      "fecha": "2026-11-13",
+      "horaInicio": "11:00",
+      "horaFin": "12:30",
+      "sala": "B-201",
+      "moderador": "Ing. Jorge Palomino Ávila",
+      "trabajos": []
+    },
+    {
+      "nombre": "Salud y sociedad",
+      "eje": "Salud y sociedad",
+      "fecha": "2026-11-13",
+      "horaInicio": "14:00",
+      "horaFin": "15:30",
+      "sala": "B-201",
+      "moderador": "Dra. Milagros Yupanqui Ríos",
+      "trabajos": []
+    }
+  ]
+}
