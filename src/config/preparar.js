@@ -13,6 +13,7 @@ import datosPrograma from '../data/datos-programa.json' with { type: 'json' };
 // Crea las tablas que falten y, la primera vez, carga las asignaciones de ejemplo.
 export async function prepararBaseDeDatos({ borrar = false } = {}) {
   await sequelize.sync({ force: borrar });
+  await migrarTrabajos();
 
   const hayDatos = await Asignacion.count() > 0 || await HistorialAsignacion.count() > 0;
   if (!hayDatos) {
@@ -20,6 +21,10 @@ export async function prepararBaseDeDatos({ borrar = false } = {}) {
   }
 
   await cargarDatosPrograma();
+}
+
+async function migrarTrabajos() {
+  await Trabajo.sync({ alter: true });
 }
 
 // HU-6: la primera vez carga trabajos, revisores, dictámenes, sesiones y el programa.

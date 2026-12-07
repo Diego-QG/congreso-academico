@@ -1,0 +1,58 @@
+@api = http://localhost:3005
+
+# Registre previamente una cuenta con rol autor (o ambos).
+# @name login
+POST {{api}}/usuarios/login
+Content-Type: application/json
+
+{ "email": "20200001@aloe.ulima.edu.pe", "password": "Prueba123" }
+
+###
+@token = {{login.response.body.token}}
+
+### Aviso de recepción y lista de mis trabajos
+GET {{api}}/trabajos/mis-trabajos
+Authorization: Bearer {{token}}
+
+### Crear borrador
+# Elija un eje y tipo existentes en la edición actual.
+# La recepción debe estar abierta.
+# @name borrador
+POST {{api}}/trabajos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "titulo": "Evaluación de ejemplo",
+  "resumen": "Resumen del trabajo de ejemplo.",
+  "eje": "Ingeniería de software",
+  "tipo": "Artículo completo",
+  "palabrasClave": ["pruebas", "software"],
+  "documentoUrl": "https://example.com/trabajo.pdf",
+  "coautores": [
+    {
+      "nombre": "Coautor de ejemplo",
+      "email": "coautor@example.com",
+      "institucion": "Universidad de Lima"
+    }
+  ]
+}
+
+### Consultar el detalle propio
+GET {{api}}/trabajos/mis-trabajos/{{borrador.response.body.trabajo.id}}
+Authorization: Bearer {{token}}
+
+### Enviar
+POST {{api}}/trabajos/{{borrador.response.body.trabajo.id}}/enviar
+Authorization: Bearer {{token}}
+
+### Editar mientras la recepción siga abierta (al editar vuelve a borrador)
+PATCH {{api}}/trabajos/{{borrador.response.body.trabajo.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "resumen": "Resumen actualizado del trabajo de ejemplo." }
+
+### Retirar un borrador o envío antes del cierre
+DELETE {{api}}/trabajos/{{borrador.response.body.trabajo.id}}
+Authorization: Bearer {{token}}
