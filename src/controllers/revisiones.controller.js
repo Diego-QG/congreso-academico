@@ -32,6 +32,12 @@ const enviar = async (req, res) => {
   return res.status(200).json(revision);
 };
 
-const controller = { findOne, findByRevisor, guardarBorrador, enviar };
+// GET /revisiones/trabajo/:trabajoId/consolidado -> resumen de las revisiones de un trabajo.
+const consolidado = async (req, res) => {
+  const resultado = await service.consolidado(req.params.trabajoId);
+  return res.status(200).json(resultado);
+};
+
+const controller = { findOne, findByRevisor, guardarBorrador, enviar, consolidado };
 
 export default controller;

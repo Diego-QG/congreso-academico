@@ -1,5 +1,6 @@
 import RepositoryBase from './RepositoryBase.js';
 import Revision from '../models/revision.js';
+import CriterioEvaluacion from '../models/criterioEvaluacion.js';
 
 const base = new RepositoryBase(Revision);
 
@@ -19,13 +20,19 @@ async function findByTrabajo(trabajoId) {
   });
 }
 
+// Los criterios con su peso
+async function findCriterios() {
+  return await CriterioEvaluacion.findAll({ order: [['id', 'ASC']] });
+}
+
 const repository = {
   findAll: () => base.findAll(),
   findOne: (id) => base.findOne(id),
   create: (payload) => base.create(payload),
   update: (payload, id) => base.update(payload, id),
   findByRevisor,
-  findByTrabajo
+  findByTrabajo,
+  findCriterios
 };
 
 export default repository;

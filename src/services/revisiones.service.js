@@ -71,6 +71,56 @@ async function enviar(id, datos) {
   return await repository.findOne(id);
 }
 
-const service = { guardarBorrador, enviar };
+// Puntaje de una revisión: promedio ponderado de sus criterios.
+// suma(puntaje × peso) / suma(pesos). Resultado de 0 a 20, con un decimal.
+function calcularPuntaje(puntajes, criterios) {
+  let suma = 0;
+  let sumaPesos = 0;
+  for (const p of puntajes) {
+    const criterio = criterios.find((c) => c.id === p.criterioId);
+    if (criterio === undefined || p.puntaje === null) continue;
+    suma = suma + p.puntaje * criterio.peso;
+    sumaPesos = sumaPesos + criterio.peso;
+  }
+  if (sumaPesos === 0) return null;
+  return Math.round((suma / sumaPesos) * 10) / 10;
+}
+
+// GET /revisiones/trabajo/:trabajoId/consolidado
+async function consolidado(trabajoId) {
+  const revisiones = await repository.findByTrabajo(trabajoId);
+  if (revisiones.length === 0) {
+    throw crearError(404, 'NOT_FOUND', 'El trabajo ' + trabajoId + ' no tiene revisiones.');
+  }
+  const criterios = await repository.findCriterios();
+
+  const detalle = revisiones.map((r) => ({
+    id: r.id,
+    revisorId: r.revisorId,
+    estado: r.estado,
+    puntaje: r.estado === 'enviada' ? calcularPuntaje(r.puntajes, criterios) : null,
+    recomendacion: r.recomendacion,
+    comentarioAutor: r.comentarioAutor,
+    observacionComite: r.observacionComite
+  }));
+
+  const enviadas = detalle.filter((r) => r.estado === 'enviada' && r.puntaje !== null);
+  let promedio = null;
+  if (enviadas.length > 0) {
+    const suma = enviadas.reduce((total, r) => total + r.puntaje, 0);
+    promedio = Math.round((suma / enviadas.length) * 10) / 10;
+  }
+
+  return {
+    trabajoId: trabajoId,
+    asignadas: revisiones.length,
+    enviadas: enviadas.length,
+    promedio: promedio,
+    puedeDecidir: enviadas.length >= 2,
+    revisiones: detalle
+  };
+}
+
+const service = { guardarBorrador, enviar, consolidado };
 
 export default service;
