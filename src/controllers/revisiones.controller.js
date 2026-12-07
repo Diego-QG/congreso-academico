@@ -55,6 +55,6 @@ const guardarDictamen = async (req, res) => {
   return res.status(200).json(dictamen);
 };
 
-const controller = { findOne, findByRevisor, guardarBorrador, enviar, consolidado, obtenerDictamen, guardarDictamen };
+const controller = { findAll, findOne, findByRevisor, guardarBorrador, enviar, consolidado, obtenerDictamen, guardarDictamen };
 
 export default controller;
