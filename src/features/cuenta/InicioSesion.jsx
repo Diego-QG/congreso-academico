@@ -45,12 +45,12 @@ function InicioSesion() {
       setIsSubmitting(false);
     }
   };
-  const handleDemo = (startSession) => {
+  const handleDemo = async (startSession) => {
     setErrorMessage("");
     setCredentialsInvalid(false);
     setIsStartingDemo(true);
     try {
-      const participant = startSession(rememberMe);
+      const participant = await startSession(rememberMe);
       navigate(getParticipantHome(participant), {
         replace: true,
         state: { registration: participant }
@@ -189,7 +189,7 @@ function InicioSesion() {
                 Entrar como revisor
               </button>
             </div>
-            <small>Acceso local de demostración; no usar en producción.</small>
+            <small>Cuentas de demostración con rol real en el sistema.</small>
           </div>
 
           <div className="login-register-prompt">
