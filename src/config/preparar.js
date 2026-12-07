@@ -1,7 +1,8 @@
 import sequelize from './database.js';
 import Asignacion from '../models/asignacion.js';
 import HistorialAsignacion from '../models/historialAsignacion.js';
-import '../models/usuario.js';
+import bcrypt from 'bcryptjs';
+import Usuario from '../models/usuario.js';
 import datos from '../data/datos-iniciales.json' with { type: 'json' };
 import '../models/edicion.js';
 import '../models/ejeTematico.js';
@@ -15,7 +16,6 @@ import datosPrograma from '../data/datos-programa.json' with { type: 'json' };
 // Crea las tablas que falten y, la primera vez, carga las asignaciones de ejemplo.
 export async function prepararBaseDeDatos({ borrar = false } = {}) {
   await sequelize.sync({ force: borrar });
-  await migrarTrabajos();
 
   const hayDatos = await Asignacion.count() > 0 || await HistorialAsignacion.count() > 0;
   if (!hayDatos) {
@@ -23,11 +23,15 @@ export async function prepararBaseDeDatos({ borrar = false } = {}) {
   }
 
   await cargarDatosPrograma();
+  await cargarCuentasDemo();
   await cargarRevisiones();
 }
 
-async function migrarTrabajos() {
-  await Trabajo.sync({ alter: true });
+// HU-5: la primera vez carga las revisiones de ejemplo (las mismas del seed del front).
+async function cargarRevisiones() {
+  if (await Revision.count() === 0) {
+    await Revision.bulkCreate(datosRevisiones.revisiones, { ignoreDuplicates: true });
+  }
 }
 
 // HU-6: la primera vez carga trabajos, revisores, dictámenes, sesiones y el programa.
@@ -52,9 +56,38 @@ async function cargarDatosPrograma() {
   }
 }
 
-// HU-5: la primera vez carga las revisiones de ejemplo (las mismas del seed del front).
-async function cargarRevisiones() {
-  if (await Revision.count() === 0) {
-    await Revision.bulkCreate(datosRevisiones.revisiones, { ignoreDuplicates: true });
+// Cuentas de demostración con rol real en la base de datos, para poder
+// entrar como comité o como revisor sin editar la base a mano.
+// Se pueden cambiar con las variables de entorno COMITE_EMAIL, COMITE_PASSWORD,
+// REVISOR_EMAIL y REVISOR_PASSWORD. Solo se crean si todavía no existen.
+async function cargarCuentasDemo() {
+  const cuentas = [
+    {
+      email: process.env.COMITE_EMAIL || 'comite@congreso.demo',
+      password: process.env.COMITE_PASSWORD || 'Comite2026!',
+      nombres: 'Comité',
+      apellidos: 'Demostración',
+      rolParticipacion: 'comite'
+    },
+    {
+      email: process.env.REVISOR_EMAIL || 'revisor@congreso.demo',
+      password: process.env.REVISOR_PASSWORD || 'Revisor2026!',
+      nombres: 'Revisor',
+      apellidos: 'Demostración',
+      rolParticipacion: 'revisor'
+    }
+  ];
+
+  for (const { password, ...cuenta } of cuentas) {
+    const existe = await Usuario.findOne({ where: { email: cuenta.email } });
+    if (existe) continue;
+    await Usuario.create({
+      ...cuenta,
+      institucion: 'Universidad de Lima',
+      lineasInteres: [],
+      passwordHash: await bcrypt.hash(password, 12),
+      aceptaBases: true,
+      emailVerificado: true
+    });
   }
 }
