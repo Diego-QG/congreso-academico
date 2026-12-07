@@ -1,5 +1,5 @@
 import * as repositorio from '../repositories/asignaciones.repository.js';
-import datos from '../data/datos-iniciales.json' with { type: 'json' };
+import { Trabajo, Revisor } from '../models/relaciones.js';
 
 // Mismas fechas de referencia que la pantalla (AsignacionRevisores.jsx).
 const HOY = '2026-10-12';
@@ -24,16 +24,16 @@ const listaDeIds = (valor) => (
     : null
 );
 
-// Los trabajos (HU-3) y revisores (HU-1) todavía son datos fijos.
-function buscarTrabajo(id) {
-  const trabajo = datos.trabajos.find((t) => t.id === id);
+// Los trabajos (HU-3) y los revisores se leen de sus tablas en la base de datos.
+async function buscarTrabajo(id) {
+  const trabajo = await Trabajo.findByPk(id);
   if (!trabajo) throw invalido(`El trabajo ${id} no existe.`);
-  return trabajo;
+  return trabajo.toJSON();
 }
-function buscarRevisor(id) {
-  const revisor = datos.revisores.find((r) => r.id === id);
+async function buscarRevisor(id) {
+  const revisor = typeof id === 'string' ? await Revisor.findByPk(id) : null;
   if (!revisor) throw invalido('El revisor seleccionado no existe.');
-  return revisor;
+  return revisor.toJSON();
 }
 
 function validarFecha(fecha) {
@@ -95,8 +95,8 @@ export async function asignar(cuerpo) {
 
   const fecha = validarFecha(cuerpo.fecha);
   const justificacion = texto(cuerpo.justificacion);
-  const trabajos = trabajoIds.map(buscarTrabajo);
-  const revisores = revisorIds.map(buscarRevisor);
+  const trabajos = await Promise.all(trabajoIds.map(buscarTrabajo));
+  const revisores = await Promise.all(revisorIds.map(buscarRevisor));
 
   return conTransaccion(async (t) => {
     const actuales = await repositorio.listar(t);
@@ -133,7 +133,7 @@ export async function asignar(cuerpo) {
 }
 
 export async function reasignar(id, cuerpo) {
-  const revisor = buscarRevisor(cuerpo?.nuevoId);
+  const revisor = await buscarRevisor(cuerpo?.nuevoId);
   const fecha = validarFecha(cuerpo.fecha);
   const motivo = validarMotivo(cuerpo.motivo);
   const justificacion = texto(cuerpo.justificacion);
@@ -145,7 +145,7 @@ export async function reasignar(id, cuerpo) {
     if (actuales.some((a) => a.trabajoId === anterior.trabajoId && a.revisorId === revisor.id)) {
       throw invalido('Ese revisor ya está asignado a este trabajo.');
     }
-    validarConflicto(buscarTrabajo(anterior.trabajoId), revisor, justificacion);
+    validarConflicto(await buscarTrabajo(anterior.trabajoId), revisor, justificacion);
 
     const nueva = {
       id: `A${await repositorio.siguienteNumero(t)}`,
