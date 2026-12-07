@@ -1,4 +1,5 @@
 import repository from '../repositories/revisiones.repository.js';
+import * as dictamenes from '../repositories/dictamenes.repository.js';
 
 function crearError(statusCode, code, mensaje) {
   const error = new Error(mensaje);
@@ -121,6 +122,51 @@ async function consolidado(trabajoId) {
   };
 }
 
-const service = { guardarBorrador, enviar, consolidado };
+const DECISIONES = ['aceptado', 'rechazado'];
+
+// GET /revisiones/trabajo/:trabajoId/dictamen -> el dictamen del trabajo, si ya existe.
+async function obtenerDictamen(trabajoId) {
+  const dictamen = await dictamenes.buscarPorTrabajo(trabajoId);
+  if (dictamen === null) {
+    throw crearError(404, 'NOT_FOUND', 'El trabajo ' + trabajoId + ' todavía no tiene dictamen.');
+  }
+  return dictamen;
+}
+
+// PUT /revisiones/trabajo/:trabajoId/dictamen -> el comité guarda su decisión.
+async function guardarDictamen(trabajoId, datos) {
+  const resumen = await consolidado(trabajoId);
+  if (!resumen.puedeDecidir) {
+    throw crearError(409, 'NOT_ENOUGH_REVIEWS', 'Se necesitan al menos 2 revisiones enviadas para decidir.');
+  }
+  if (!DECISIONES.includes(datos.decision)) {
+    throw crearError(400, 'INVALID_DATA', 'La decisión debe ser aceptado o rechazado.');
+  }
+  if (!datos.retroalimentacion || datos.retroalimentacion.trim() === '') {
+    throw crearError(400, 'INVALID_DATA', 'Falta la retroalimentación para el autor.');
+  }
+
+  const actual = await dictamenes.buscarPorTrabajo(trabajoId);
+  if (actual !== null && actual.estado === 'publicado') {
+    throw crearError(409, 'ALREADY_PUBLISHED', 'El dictamen ya fue publicado y no se puede cambiar.');
+  }
+
+  const nuevo = {
+    trabajoId: trabajoId,
+    decision: datos.decision,
+    retroalimentacion: datos.retroalimentacion.trim(),
+    fecha: new Date().toISOString().slice(0, 10),
+    estado: datos.publicar === true ? 'publicado' : 'borrador'
+  };
+
+  if (actual === null) {
+    await dictamenes.crear(nuevo);
+  } else {
+    await dictamenes.actualizar(nuevo, actual.id);
+  }
+  return await dictamenes.buscarPorTrabajo(trabajoId);
+}
+
+const service = { guardarBorrador, enviar, consolidado, obtenerDictamen, guardarDictamen };
 
 export default service;

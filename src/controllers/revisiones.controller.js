@@ -38,6 +38,18 @@ const consolidado = async (req, res) => {
   return res.status(200).json(resultado);
 };
 
-const controller = { findOne, findByRevisor, guardarBorrador, enviar, consolidado };
+// GET /revisiones/trabajo/:trabajoId/dictamen
+const obtenerDictamen = async (req, res) => {
+  const dictamen = await service.obtenerDictamen(req.params.trabajoId);
+  return res.status(200).json(dictamen);
+};
+
+// PUT /revisiones/trabajo/:trabajoId/dictamen
+const guardarDictamen = async (req, res) => {
+  const dictamen = await service.guardarDictamen(req.params.trabajoId, req.body);
+  return res.status(200).json(dictamen);
+};
+
+const controller = { findOne, findByRevisor, guardarBorrador, enviar, consolidado, obtenerDictamen, guardarDictamen };
 
 export default controller;

@@ -8,5 +8,7 @@ router.get('/:id', controller.findOne);
 router.put('/:id', controller.guardarBorrador);
 router.post('/:id/enviar', controller.enviar);
 router.get('/trabajo/:trabajoId/consolidado', controller.consolidado);
+router.get('/trabajo/:trabajoId/dictamen', controller.obtenerDictamen);
+router.put('/trabajo/:trabajoId/dictamen', controller.guardarDictamen);
 
 export default router;

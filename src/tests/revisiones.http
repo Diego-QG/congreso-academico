@@ -77,3 +77,36 @@ Content-Type: application/json
   "observacionComite": "",
   "recomendacion": "aceptar"
 }
+
+### Dictamen de T042 (todavía no existe: 404)
+GET http://localhost:3005/revisiones/trabajo/T042/dictamen
+
+### Decidir T045 (solo 1 enviada: 409)
+PUT http://localhost:3005/revisiones/trabajo/T045/dictamen
+Content-Type: application/json
+
+{ "decision": "aceptado", "retroalimentacion": "Buen trabajo." }
+
+### Decisión inválida (400)
+PUT http://localhost:3005/revisiones/trabajo/T042/dictamen
+Content-Type: application/json
+
+{ "decision": "talvez", "retroalimentacion": "Buen trabajo." }
+
+### Guardar como borrador (200, estado borrador)
+PUT http://localhost:3005/revisiones/trabajo/T042/dictamen
+Content-Type: application/json
+
+{ "decision": "aceptado", "retroalimentacion": "Buen trabajo." }
+
+### Publicar (200, estado publicado)
+PUT http://localhost:3005/revisiones/trabajo/T042/dictamen
+Content-Type: application/json
+
+{ "decision": "aceptado", "retroalimentacion": "Buen trabajo, felicitaciones.", "publicar": true }
+
+### Cambiar después de publicar (409)
+PUT http://localhost:3005/revisiones/trabajo/T042/dictamen
+Content-Type: application/json
+
+{ "decision": "rechazado", "retroalimentacion": "Cambio de opinión.", "publicar": true }
