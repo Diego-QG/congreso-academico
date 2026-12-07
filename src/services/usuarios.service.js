@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import * as usuariosRepository from '../repositories/usuarios.repository.js';
+import * as revisoresRepository from '../repositories/revisores.repository.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 function crearError(statusCode, code, message) {
@@ -81,12 +82,37 @@ export async function registrarUsuario(datos) {
     throw error;
   }
 
+  // Quien se registra como revisor (o ambos) queda en la tabla de revisores,
+  // enlazado a su cuenta: así el comité puede asignarle trabajos (HU-4) y él
+  // ve su bandeja al iniciar sesión (HU-5).
+  if (rolParticipacion === 'revisor' || rolParticipacion === 'ambos') {
+    await crearRevisorParaCuenta(usuario);
+  }
+
   const usuarioPublico = usuario.toJSON();
   delete usuarioPublico.passwordHash;
   delete usuarioPublico.tokenRecuperacionHash;
   delete usuarioPublico.tokenRecuperacionVence;
 
   return { usuario: usuarioPublico };
+}
+
+async function crearRevisorParaCuenta(usuario) {
+  const datos = {
+    nombre: `${usuario.nombres} ${usuario.apellidos}`,
+    inst: usuario.institucion,
+    lineas: usuario.lineasInteres || [],
+    usuarioId: usuario.id
+  };
+  // Si dos registros toman el mismo id a la vez, se reintenta con el siguiente.
+  for (let intento = 0; intento < 3; intento++) {
+    try {
+      return await revisoresRepository.crear({ id: await revisoresRepository.siguienteId(), ...datos });
+    } catch (error) {
+      if (error.name !== 'SequelizeUniqueConstraintError') throw error;
+    }
+  }
+  throw crearError(409, 'CONCURRENT_CHANGE', 'No se pudo registrar al revisor. Intente de nuevo.');
 }
 
 export async function iniciarSesion(datos) {

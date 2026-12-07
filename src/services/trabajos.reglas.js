@@ -5,7 +5,8 @@ const CAMPOS_EDITABLES = new Set([
   'tipo',
   'palabrasClave',
   'documentoUrl',
-  'coautores'
+  'coautores',
+  'autorCorrespondencia'
 ]);
 
 const ESTADOS = new Map([
@@ -95,7 +96,8 @@ function limpiarCoautores(valor) {
 
     const nombre = limpiarTexto(coautor.nombre, 'coautores.nombre');
     const email = limpiarTexto(coautor.email, 'coautores.email')?.toLowerCase();
-    const institucion = limpiarTexto(coautor.institucion, 'coautores.institucion');
+    // Lo guardado usa "inst"; lo que envía el front usa "institucion".
+    const institucion = limpiarTexto(coautor.institucion ?? coautor.inst, 'coautores.institucion');
 
     if (!nombre || !institucion || !correoValido(email)) {
       throw crearError(
@@ -138,7 +140,8 @@ export function normalizarDatosTrabajo(datos, base = {}) {
     tipo,
     palabrasClave: [],
     documentoUrl: null,
-    coautores: []
+    coautores: [],
+    autorCorrespondencia: null
   };
 
   const palabrasClave = campo('palabrasClave');
@@ -154,6 +157,15 @@ export function normalizarDatosTrabajo(datos, base = {}) {
   const coautores = campo('coautores');
   if (coautores !== undefined) {
     datosLimpios.coautores = limpiarCoautores(coautores);
+  }
+
+  const correspondencia = campo('autorCorrespondencia');
+  if (correspondencia !== undefined && correspondencia !== null) {
+    const correo = limpiarTexto(correspondencia, 'autorCorrespondencia')?.toLowerCase() || null;
+    if (correo && !correoValido(correo)) {
+      throw crearError(400, 'INVALID_FIELD', 'El correo del autor de correspondencia no es válido.');
+    }
+    datosLimpios.autorCorrespondencia = correo;
   }
 
   return datosLimpios;

@@ -7,6 +7,10 @@ const DECISIONES_ACEPTADAS = ['aceptado', 'aceptado_con_observaciones'];
 const SIN_FECHAS = {
   exclude: ['createdAt', 'updatedAt', 'autorUsuarioId', 'edicionId']
 };
+// Para el propio autor: incluye fechas de creación y último guardado.
+const DEL_AUTOR = {
+  exclude: ['autorUsuarioId', 'edicionId']
+};
 
 function incluirDictamenPublicado() {
   return {
@@ -32,7 +36,7 @@ export function buscarPorId(id) {
 export function listarMios(autorUsuarioId) {
   return Trabajo.findAll({
     where: { autorUsuarioId },
-    attributes: SIN_FECHAS,
+    attributes: DEL_AUTOR,
     include: [incluirDictamenPublicado()],
     order: [['updatedAt', 'DESC'], ['codigo', 'ASC']]
   });
@@ -41,7 +45,7 @@ export function listarMios(autorUsuarioId) {
 export function buscarMio(id, autorUsuarioId) {
   return Trabajo.findOne({
     where: { id, autorUsuarioId },
-    attributes: SIN_FECHAS,
+    attributes: DEL_AUTOR,
     include: [incluirDictamenPublicado()]
   });
 }
@@ -61,6 +65,28 @@ export function contarPorEje(edicionId, nombre) {
       [Op.or]: [{ edicionId }, { edicionId: null }]
     }
   });
+}
+
+export function contarPorTipo(edicionId, nombre) {
+  return Trabajo.count({
+    where: {
+      tipo: nombre,
+      [Op.or]: [{ edicionId }, { edicionId: null }]
+    }
+  });
+}
+
+// Siguiente número correlativo de la edición (TRB-2026-063 → 64). Los códigos
+// del seed tienen tres dígitos; se ignoran los que no son numéricos.
+export async function siguienteNumero(anio) {
+  const trabajos = await Trabajo.findAll({ attributes: ['codigo'] });
+  const prefijo = `TRB-${anio}-`;
+  const numeros = trabajos
+    .map((t) => t.codigo)
+    .filter((codigo) => codigo.startsWith(prefijo))
+    .map((codigo) => Number(codigo.slice(prefijo.length)))
+    .filter((n) => Number.isInteger(n) && n < 100_000);
+  return Math.max(0, ...numeros) + 1;
 }
 
 export function crear(datos) {

@@ -1,0 +1,100 @@
+{
+  "_comentario": "Datos iniciales de la edición (HU-2). Los carga preparar.js la primera vez. Las fechas están movidas para que la demo funcione en diciembre de 2026.",
+  "edicion": {
+    "nombre": "VIII Congreso Académico Estudiantil",
+    "anio": "2026",
+    "sede": "Auditorio Central, Universidad de Lima — Santiago de Surco",
+    "descripcion": "Encuentro anual de investigación estudiantil. Se reciben artículos completos, resúmenes extendidos, pósteres y casos de estudio en seis ejes temáticos.",
+    "estado": "Recepción abierta",
+    "fechaRecepcion": "2026-12-10",
+    "horaRecepcion": "23:59",
+    "fechaRevision": "2026-12-18",
+    "horaRevision": "18:00",
+    "fechaResultados": "2026-12-23",
+    "horaResultados": "12:00"
+  },
+  "ejes": [
+    {
+      "nombre": "Inteligencia artificial y datos",
+      "descripcion": "Aprendizaje automático y ciencia de datos aplicada.",
+      "responsable": "Dra. Ana Salazar"
+    },
+    {
+      "nombre": "Ingeniería de software",
+      "descripcion": "Arquitectura, calidad y procesos de desarrollo.",
+      "responsable": "Mg. Luis Ramírez"
+    },
+    {
+      "nombre": "Sostenibilidad y ciudad",
+      "descripcion": "Movilidad, gestión del agua y ciudades resilientes.",
+      "responsable": "Mg. Carmen Effio"
+    },
+    {
+      "nombre": "Innovación y emprendimiento",
+      "descripcion": "Modelos de negocio y transferencia tecnológica.",
+      "responsable": "Ing. Jorge Palomino"
+    },
+    {
+      "nombre": "Salud y sociedad",
+      "descripcion": "Salud pública y bienestar estudiantil.",
+      "responsable": "Dra. Milagros Yupanqui"
+    },
+    {
+      "nombre": "Economía y mercados",
+      "descripcion": "Mercados financieros, comercio y desarrollo.",
+      "responsable": "Mg. Renzo Bustamante"
+    }
+  ],
+  "tipos": [
+    {
+      "nombre": "Artículo completo",
+      "extension": "8 000 palabras",
+      "formato": "PDF · plantilla IEEE",
+      "admite": true,
+      "maximo": 4
+    },
+    {
+      "nombre": "Resumen extendido",
+      "extension": "2 500 palabras",
+      "formato": "PDF",
+      "admite": true,
+      "maximo": 3
+    },
+    {
+      "nombre": "Póster",
+      "extension": "1 lámina A1",
+      "formato": "PDF · orientación vertical",
+      "admite": true,
+      "maximo": 5
+    },
+    {
+      "nombre": "Caso de estudio",
+      "extension": "5 000 palabras",
+      "formato": "PDF",
+      "admite": false,
+      "maximo": 0
+    }
+  ],
+  "criterios": [
+    {
+      "nombre": "Originalidad",
+      "descripcion": "Aporte novedoso frente a la literatura consultada.",
+      "peso": 25
+    },
+    {
+      "nombre": "Rigor metodológico",
+      "descripcion": "Coherencia del diseño, los datos y el análisis.",
+      "peso": 30
+    },
+    {
+      "nombre": "Claridad de la exposición",
+      "descripcion": "Redacción, estructura y calidad de las figuras.",
+      "peso": 20
+    },
+    {
+      "nombre": "Relevancia y aporte",
+      "descripcion": "Pertinencia para el eje temático y utilidad práctica.",
+      "peso": 20
+    }
+  ]
+}
