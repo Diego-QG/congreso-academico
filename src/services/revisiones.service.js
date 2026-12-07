@@ -48,6 +48,29 @@ async function guardarBorrador(id, datos) {
   return await repository.findOne(id);
 }
 
-const service = { guardarBorrador };
+const RECOMENDACIONES = ['aceptar', 'aceptar_con_observaciones', 'rechazar'];
+
+// POST /revisiones/:id/enviar -> guarda lo que llegó y, si está completo, la envía.
+// Una vez enviada ya no se puede cambiar.
+async function enviar(id, datos) {
+  const revision = await guardarBorrador(id, datos);
+
+  if (revision.puntajes.length === 0 || revision.puntajes.some((p) => p.puntaje === null)) {
+    throw crearError(400, 'INCOMPLETE', 'Falta calificar todos los criterios.');
+  }
+  if (!revision.comentarioAutor || revision.comentarioAutor.trim() === '') {
+    throw crearError(400, 'INCOMPLETE', 'Falta el comentario para el autor.');
+  }
+  if (!RECOMENDACIONES.includes(revision.recomendacion)) {
+    throw crearError(400, 'INCOMPLETE', 'Falta elegir la recomendación.');
+  }
+
+  const hoy = new Date().toISOString().slice(0, 10);
+  await repository.update({ estado: 'enviada', fechaEnvio: hoy }, id);
+
+  return await repository.findOne(id);
+}
+
+const service = { guardarBorrador, enviar };
 
 export default service;

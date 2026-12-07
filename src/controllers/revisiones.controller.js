@@ -26,6 +26,12 @@ const guardarBorrador = async (req, res) => {
   return res.status(200).json(revision);
 };
 
-const controller = { findOne, findByRevisor, guardarBorrador };
+// POST /revisiones/:id/enviar -> envía la revisión (ya no se puede cambiar).
+const enviar = async (req, res) => {
+  const revision = await service.enviar(req.params.id, req.body);
+  return res.status(200).json(revision);
+};
+
+const controller = { findOne, findByRevisor, guardarBorrador, enviar };
 
 export default controller;

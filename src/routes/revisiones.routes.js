@@ -6,5 +6,6 @@ const router = express.Router();
 router.get('/revisor/:revisorId', controller.findByRevisor);
 router.get('/:id', controller.findOne);
 router.put('/:id', controller.guardarBorrador);
+router.post('/:id/enviar', controller.enviar);
 
 export default router;

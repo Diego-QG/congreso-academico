@@ -45,3 +45,35 @@ Content-Type: application/json
 {
   "puntajes": []
 }
+
+### Enviar incompleto (debe dar 400: falta un criterio)
+POST http://localhost:3005/revisiones/REV-A1/enviar
+Content-Type: application/json
+
+{
+  "puntajes": [
+    { "criterioId": 1, "puntaje": 15, "comentario": "" },
+    { "criterioId": 2, "puntaje": 12, "comentario": "" },
+    { "criterioId": 3, "puntaje": null, "comentario": "" },
+    { "criterioId": 4, "puntaje": 14, "comentario": "" }
+  ],
+  "comentarioAutor": "Buen avance.",
+  "observacionComite": "",
+  "recomendacion": "aceptar"
+}
+
+### Enviar completo (debe dar 200 y quedar "enviada")
+POST http://localhost:3005/revisiones/REV-A1/enviar
+Content-Type: application/json
+
+{
+  "puntajes": [
+    { "criterioId": 1, "puntaje": 15, "comentario": "" },
+    { "criterioId": 2, "puntaje": 12, "comentario": "" },
+    { "criterioId": 3, "puntaje": 13, "comentario": "" },
+    { "criterioId": 4, "puntaje": 14, "comentario": "" }
+  ],
+  "comentarioAutor": "Buen avance.",
+  "observacionComite": "",
+  "recomendacion": "aceptar"
+}
