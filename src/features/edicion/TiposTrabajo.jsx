@@ -2,20 +2,22 @@ import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
 import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import './ConfiguracionEdicion.css';
-import { TIPOS_INICIALES, FORMATOS } from './datosConfiguracion.js';
-import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
+import { FORMATOS } from './datosConfiguracion.js';
+import * as servicio from './edicionServicio.js';
+import useCarga from './useCarga.js';
+import EstadoCarga from './EstadoCarga.jsx';
 
 const FORMULARIO_VACIO = { id: null, nombre: '', extension: '', formato: 'PDF', admite: false, maximo: '1' };
 
-function TiposTrabajo() {
-  const [tipos, setTiposEstado] = useState(() => leerConfiguracion('tipos', TIPOS_INICIALES));
+const cargarTipos = () => servicio.listar('tipos');
 
-  const setTipos = (nuevos) => {
-    setTiposEstado(nuevos);
-    guardarConfiguracion('tipos', nuevos);
-  };
+function TiposTrabajo() {
+  const { datos, setDatos: setTipos, cargando, error, recargar } = useCarga(cargarTipos);
+  const tipos = datos ?? [];
   const [modal, setModal] = useState(null);
   const [errores, setErrores] = useState({});
+  const [guardando, setGuardando] = useState(false);
+  const [mensaje, setMensaje] = useState('');
 
   const evitarEnvio = (e) => {
     e.preventDefault();
@@ -28,7 +30,7 @@ function TiposTrabajo() {
 
   const abrirEditar = (tipo) => {
     setErrores({});
-    setModal({ ...tipo, maximo: `${tipo.maximo}` });
+    setModal({ ...tipo, extension: tipo.extension ?? '', formato: tipo.formato ?? 'PDF', maximo: `${tipo.maximo}` });
   };
 
   const cerrarModal = () => {
@@ -40,7 +42,7 @@ function TiposTrabajo() {
     setModal({ ...modal, [campo]: valor });
   };
 
-  const guardarTipo = () => {
+  const guardarTipo = async () => {
     const nuevosErrores = {};
 
     if (modal.nombre.trim() === '') {
@@ -60,29 +62,41 @@ function TiposTrabajo() {
       return;
     }
 
-    const tipoGuardado = {
-      id: modal.id,
+    const datosTipo = {
       nombre: modal.nombre.trim(),
-      extension: modal.extension,
+      extension: `${modal.extension}`.trim(),
       formato: modal.formato,
       admite: modal.admite,
       maximo: modal.admite ? modal.maximo * 1 : 0,
     };
 
-    if (modal.id === null) {
-      tipoGuardado.id = Math.max(0, ...tipos.map((t) => t.id)) + 1;
-      setTipos([...tipos, tipoGuardado]);
-    } else {
-      setTipos(tipos.map((t) => (t.id === modal.id ? tipoGuardado : t)));
+    setGuardando(true);
+    try {
+      const tipoGuardado = modal.id === null
+        ? await servicio.crear('tipos', datosTipo)
+        : await servicio.actualizar('tipos', modal.id, datosTipo);
+      setTipos(modal.id === null
+        ? [...tipos, tipoGuardado]
+        : tipos.map((t) => (t.id === modal.id ? tipoGuardado : t)));
+      cerrarModal();
+    } catch (e) {
+      setErrores({ general: servicio.mensajeDeError(e) });
+    } finally {
+      setGuardando(false);
     }
-    cerrarModal();
   };
 
   const [porEliminar, setPorEliminar] = useState(null);
 
-  const eliminarTipo = (id) => {
+  const eliminarTipo = async (id) => {
     setPorEliminar(null);
-    setTipos(tipos.filter((t) => t.id !== id));
+    try {
+      await servicio.eliminar('tipos', id);
+      setTipos(tipos.filter((t) => t.id !== id));
+      setMensaje('');
+    } catch (e) {
+      setMensaje(servicio.mensajeDeError(e));
+    }
   };
 
   return (
@@ -93,7 +107,7 @@ function TiposTrabajo() {
           <div className="pagina-cabecera">
             <div>
               <h1 className="pagina-titulo">Tipos de trabajo</h1>
-              <p className="texto-auxiliar">{tipos.length} tipos habilitados para esta edición</p>
+              <p className="texto-auxiliar">{cargando || error ? '' : `${tipos.length} tipos habilitados para esta edición`}</p>
             </div>
             <div className="pagina-acciones">
               <button type="button" className="btn btn-primario" onClick={abrirNuevo}>
@@ -104,6 +118,13 @@ function TiposTrabajo() {
 
           <PestanasConfig activa="Tipos de trabajo" />
 
+          {mensaje !== '' ? (
+            <div className="aviso-error aviso-separado" role="alert">{mensaje}</div>
+          ) : null}
+
+          {cargando || error ? (
+            <EstadoCarga cargando={cargando} error={error} onReintentar={recargar} />
+          ) : (
           <div className="tabla-contenedor">
             <table className="tabla">
               <thead>
@@ -134,6 +155,7 @@ function TiposTrabajo() {
               </tbody>
             </table>
           </div>
+          )}
 
           <div className="aviso aviso-arriba">
             <p>
@@ -221,12 +243,15 @@ function TiposTrabajo() {
                     {errores.maximo ? <p className="mensaje-error">{errores.maximo}</p> : null}
                   </div>
                 ) : null}
+                {errores.general ? <p className="mensaje-error" role="alert">{errores.general}</p> : null}
               </form>
             </div>
 
             <div className="modal-pie">
               <button type="button" className="btn btn-secundario" onClick={cerrarModal}>Cancelar</button>
-              <button type="button" className="btn btn-primario" onClick={guardarTipo}>Guardar tipo</button>
+              <button type="button" className="btn btn-primario" onClick={guardarTipo} disabled={guardando}>
+                {guardando ? 'Guardando…' : 'Guardar tipo'}
+              </button>
             </div>
           </div>
         </div>

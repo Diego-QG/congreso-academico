@@ -2,21 +2,22 @@ import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
 import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import './ConfiguracionEdicion.css';
-import { EJES_INICIALES } from './datosConfiguracion.js';
-import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
+import * as servicio from './edicionServicio.js';
+import useCarga from './useCarga.js';
+import EstadoCarga from './EstadoCarga.jsx';
 
 const FORMULARIO_VACIO = { id: null, nombre: '', descripcion: '', responsable: '', trabajos: 0 };
 
-function EjesTematicos() {
-  const [ejes, setEjesEstado] = useState(() => leerConfiguracion('ejes', EJES_INICIALES));
+// Cada eje llega del API con "trabajos" = cuántos trabajos lo usan.
+const cargarEjes = () => servicio.listar('ejes');
 
-  const setEjes = (nuevos) => {
-    setEjesEstado(nuevos);
-    guardarConfiguracion('ejes', nuevos);
-  };
+function EjesTematicos() {
+  const { datos, setDatos: setEjes, cargando, error, recargar } = useCarga(cargarEjes);
+  const ejes = datos ?? [];
   const [mensaje, setMensaje] = useState('');
   const [modal, setModal] = useState(null);
   const [errores, setErrores] = useState({});
+  const [guardando, setGuardando] = useState(false);
 
   const totalTrabajos = ejes.reduce((suma, eje) => suma + eje.trabajos, 0);
 
@@ -33,7 +34,7 @@ function EjesTematicos() {
   const abrirEditar = (eje) => {
     setErrores({});
     setMensaje('');
-    setModal({ ...eje });
+    setModal({ ...eje, descripcion: eje.descripcion ?? '', responsable: eje.responsable ?? '' });
   };
 
   const cerrarModal = () => {
@@ -45,7 +46,7 @@ function EjesTematicos() {
     setModal({ ...modal, [campo]: valor });
   };
 
-  const guardarEje = () => {
+  const guardarEje = async () => {
     const nuevosErrores = {};
 
     if (modal.nombre.trim() === '') {
@@ -60,34 +61,45 @@ function EjesTematicos() {
       return;
     }
 
-    const ejeGuardado = {
-      id: modal.id,
+    const datosEje = {
       nombre: modal.nombre.trim(),
-      descripcion: modal.descripcion.trim(),
+      descripcion: (modal.descripcion ?? '').trim(),
       responsable: modal.responsable.trim(),
-      trabajos: modal.trabajos,
     };
 
-    if (modal.id === null) {
-      ejeGuardado.id = Math.max(0, ...ejes.map((e) => e.id)) + 1;
-      setEjes([...ejes, ejeGuardado]);
-    } else {
-      setEjes(ejes.map((e) => (e.id === modal.id ? ejeGuardado : e)));
+    setGuardando(true);
+    try {
+      const guardado = modal.id === null
+        ? await servicio.crear('ejes', datosEje)
+        : await servicio.actualizar('ejes', modal.id, datosEje);
+      const ejeGuardado = { ...guardado, trabajos: modal.trabajos };
+      setEjes(modal.id === null
+        ? [...ejes, ejeGuardado]
+        : ejes.map((e) => (e.id === modal.id ? ejeGuardado : e)));
+      cerrarModal();
+    } catch (e) {
+      setErrores({ general: servicio.mensajeDeError(e) });
+    } finally {
+      setGuardando(false);
     }
-    cerrarModal();
   };
 
   const [porEliminar, setPorEliminar] = useState(null);
 
-  const eliminarEje = (id) => {
+  const eliminarEje = async (id) => {
     setPorEliminar(null);
     const eje = ejes.find((e) => e.id === id);
     if (eje.trabajos > 0) {
       setMensaje(`No se puede eliminar "${eje.nombre}": primero reasigne sus trabajos.`);
       return;
     }
-    setEjes(ejes.filter((e) => e.id !== id));
-    setMensaje('');
+    try {
+      await servicio.eliminar('ejes', id);
+      setEjes(ejes.filter((e) => e.id !== id));
+      setMensaje('');
+    } catch (e) {
+      setMensaje(servicio.mensajeDeError(e));
+    }
   };
 
   return (
@@ -99,7 +111,7 @@ function EjesTematicos() {
             <div>
               <h1 className="pagina-titulo">Ejes temáticos</h1>
               <p className="texto-auxiliar">
-                {ejes.length > 0
+                {cargando || error ? '' : ejes.length > 0
                   ? `${ejes.length} ejes configurados · ${totalTrabajos} trabajos recibidos en total`
                   : 'Sin ejes configurados'}
               </p>
@@ -120,7 +132,9 @@ function EjesTematicos() {
             </div>
           ) : null}
 
-          {ejes.length > 0 ? (
+          {cargando || error ? (
+            <EstadoCarga cargando={cargando} error={error} onReintentar={recargar} />
+          ) : ejes.length > 0 ? (
             <div>
               <div className="tabla-contenedor">
                 <table className="tabla">
@@ -219,12 +233,16 @@ function EjesTematicos() {
                   />
                   {errores.responsable ? <p className="mensaje-error">{errores.responsable}</p> : null}
                 </div>
+
+                {errores.general ? <p className="mensaje-error" role="alert">{errores.general}</p> : null}
               </form>
             </div>
 
             <div className="modal-pie">
               <button type="button" className="btn btn-secundario" onClick={cerrarModal}>Cancelar</button>
-              <button type="button" className="btn btn-primario" onClick={guardarEje}>Guardar eje</button>
+              <button type="button" className="btn btn-primario" onClick={guardarEje} disabled={guardando}>
+                {guardando ? 'Guardando…' : 'Guardar eje'}
+              </button>
             </div>
           </div>
         </div>

@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import FormularioCriterios from '../../shared/FormularioCriterios';
 import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import { aNumero, promedioPonderado } from '../../shared/puntajes';
 import { useRevisiones } from './revisionesContexto';
 import { diasHasta, formatoFecha, textoDias } from '../../shared/fechas';
-import { obtenerAsignacion, obtenerCriterios, obtenerTrabajo, REVISOR_ACTUAL } from './revisionesServicio';
+import { obtenerAsignacion, obtenerCriterios, obtenerRevisorActual, obtenerTrabajo } from './revisionesServicio';
 import './FormularioEvaluacion.css';
 
 const RECOMENDACIONES = [
@@ -14,7 +14,6 @@ const RECOMENDACIONES = [
   { valor: 'rechazar', texto: 'Rechazar' },
 ];
 
-const CRITERIOS = obtenerCriterios();
 const MENSAJE_PUNTAJE = 'Ingrese un puntaje entre 0 y 20.';
 
 // Si el revisor ya tiene un borrador o una revisión enviada, se usa esa;
@@ -28,7 +27,7 @@ function revisionInicial(asignacion, revisiones) {
     trabajoId: asignacion.trabajoId,
     revisorId: asignacion.revisorId,
     estado: 'borrador',
-    puntajes: CRITERIOS.map((c) => ({ criterioId: c.id, puntaje: null, comentario: '' })),
+    puntajes: obtenerCriterios().map((c) => ({ criterioId: c.id, puntaje: null, comentario: '' })),
     comentarioAutor: '',
     observacionComite: '',
     recomendacion: '',
@@ -38,11 +37,25 @@ function revisionInicial(asignacion, revisiones) {
 
 export default function FormularioEvaluacion() {
   const { asignacionId } = useParams();
-  const asignacion = obtenerAsignacion(asignacionId);
-  const { cargando, errorCarga } = useRevisiones();
+  const { cargando, errorCarga, recargar } = useRevisiones();
+
+  // Al abrir la evaluación se piden los datos de la cuenta con sesión.
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
+
+  // Espera a que lleguen los datos del backend antes de armar el formulario.
+  if (cargando || errorCarga) {
+    return (
+      <section className="evaluacion">
+        <p className="evaluacion-vacia">{errorCarga || 'Cargando la revisión…'}</p>
+      </section>
+    );
+  }
 
   // Solo se puede abrir una revisión asignada al propio revisor.
-  if (!asignacion || asignacion.revisorId !== REVISOR_ACTUAL) {
+  const asignacion = obtenerAsignacion(asignacionId);
+  if (!asignacion || asignacion.revisorId !== obtenerRevisorActual()?.id) {
     return (
       <section className="evaluacion">
         <p className="evaluacion-vacia">
@@ -52,19 +65,11 @@ export default function FormularioEvaluacion() {
     );
   }
 
-  // Espera a que lleguen las revisiones del backend antes de armar el formulario.
-  if (cargando || errorCarga) {
-    return (
-      <section className="evaluacion">
-        <p className="evaluacion-vacia">{errorCarga || 'Cargando la revisión…'}</p>
-      </section>
-    );
-  }
-
-  return <Evaluacion asignacion={asignacion} />;
+  return <Evaluacion key={asignacion.id} asignacion={asignacion} />;
 }
 
 function Evaluacion({ asignacion }) {
+  const CRITERIOS = obtenerCriterios();
   const trabajo = obtenerTrabajo(asignacion.trabajoId);
   const { revisiones, guardarRevision } = useRevisiones();
   const [revision, setRevision] = useState(() => revisionInicial(asignacion, revisiones));

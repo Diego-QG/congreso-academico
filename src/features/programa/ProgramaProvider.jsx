@@ -29,7 +29,7 @@ export default function ProgramaProvider({ children }) {
       setPrograma(programaApi);
       setSesiones(sesionesApi);
       setTrabajosAceptados(aceptadosApi);
-      setEjes([...new Set(trabajosApi.map((t) => t.eje))].sort());
+      setEjes([...new Set(trabajosApi.map((t) => t.eje).filter(Boolean))].sort());
       setModeradores(revisoresApi.map((r) => r.nombre));
     } catch (e) {
       setError(e.message);

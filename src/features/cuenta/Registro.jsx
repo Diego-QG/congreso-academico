@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FotoAcceso } from '../../shared/DisenoAcceso';
 import { createAccount } from '../../shared/cuentaServicio';
+import useCierreRecepcion from '../../shared/useCierreRecepcion';
 import './Registro.css';
 
 function getPasswordRequirements(password, confirmPassword) {
@@ -68,6 +69,7 @@ function validateRegistration(formData) {
 }
 
 function Registro() {
+  const cierreRecepcion = useCierreRecepcion();
   const [formData, setFormData] = useState({
     nombres: '',
     apellidos: '',
@@ -405,7 +407,7 @@ function Registro() {
             <div className="info-sidebar-box">
               <h3>Antes de registrarse</h3>
               <p>
-                La recepción de trabajos cierra el <strong>30/09/2026 a las 23:59</strong>. Después de esa fecha no será posible editar los envíos.
+                La recepción de trabajos cierra el <strong>{cierreRecepcion || '…'}</strong>. Después de esa fecha no será posible editar los envíos.
               </p>
               <p>
                 Si participa como revisor, deberá declarar sus líneas de interés para recibir asignaciones sin conflicto.

@@ -1,19 +1,49 @@
 import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
 import './ConfiguracionEdicion.css';
-import { EDICION_INICIAL, TRANSICIONES_ESTADO, AVISOS_ESTADO } from './datosConfiguracion.js';
-import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
+import { TRANSICIONES_ESTADO, avisoEstado } from './datosConfiguracion.js';
+import * as servicio from './edicionServicio.js';
+import useCarga from './useCarga.js';
+import EstadoCarga from './EstadoCarga.jsx';
+
+// La edición completa (con ejes, tipos y criterios) y, para los resúmenes,
+// los trabajos recibidos y los revisores registrados.
+async function cargarConfiguracion() {
+  const [edicion, trabajos, revisores] = await Promise.all([
+    servicio.obtenerEdicion(),
+    servicio.obtenerTrabajos(),
+    servicio.obtenerRevisores(),
+  ]);
+  return { edicion, trabajos, revisores };
+}
+
+// Texto del resumen lateral: "6 · listo" o lo que falta.
+function resumenCatalogos(edicion) {
+  const sumaPesos = edicion.criterios.reduce((suma, c) => suma + c.peso, 0);
+  const admitidos = edicion.tipos.filter((t) => t.admite).length;
+  const fechasCompletas = Object.values(edicion.cronograma).filter((e) => e.fecha && e.hora).length;
+  return [
+    { nombre: 'Ejes temáticos', listo: edicion.ejes.length > 0, texto: edicion.ejes.length > 0 ? `${edicion.ejes.length} · listo` : 'Pendiente: sin ejes' },
+    { nombre: 'Tipos de trabajo', listo: admitidos > 0, texto: admitidos > 0 ? `${edicion.tipos.length} · listo` : 'Pendiente: ninguno admitido' },
+    { nombre: 'Fechas límite', listo: fechasCompletas === 3, texto: fechasCompletas === 3 ? '3 · listo' : `Pendiente: ${fechasCompletas} de 3` },
+    { nombre: 'Criterios de evaluación', listo: sumaPesos === 100 && edicion.criterios.length > 0, texto: sumaPesos === 100 && edicion.criterios.length > 0 ? `${edicion.criterios.length} · listo` : `Pendiente: pesos suman ${sumaPesos}` },
+  ];
+}
 
 function ConfiguracionEdicion() {
-  const [edicion, setEdicion] = useState(() => leerConfiguracion('edicion', EDICION_INICIAL));
-  const [estado, setEstado] = useState(() => leerConfiguracion('estado', 'Recepción abierta'));
+  const { datos, setDatos, cargando, error: errorCarga, recargar } = useCarga(cargarConfiguracion);
+  // Cambios del formulario aún sin guardar (null = se muestra lo guardado en el backend)
+  const [formulario, setFormulario] = useState(null);
   const [exito, setExito] = useState('');
   const [error, setError] = useState('');
+  const [procesando, setProcesando] = useState(false);
 
   const [modalAbierto, setModalAbierto] = useState(false);
   const [entiende, setEntiende] = useState(false);
   const [palabra, setPalabra] = useState('');
 
+  const edicion = formulario ?? datos?.edicion;
+  const estado = datos?.edicion.estado;
   const transicion = TRANSICIONES_ESTADO[estado]; // undefined si ya no hay más estados
   const puedeConfirmar =
     transicion !== undefined && entiende && palabra.trim().toUpperCase() === transicion.palabra;
@@ -23,24 +53,35 @@ function ConfiguracionEdicion() {
   };
 
   const cambiarCampo = (campo, valor) => {
-    setEdicion({ ...edicion, [campo]: valor });
+    setFormulario({ ...edicion, [campo]: valor });
     setExito('');
     setError('');
   };
 
-  const guardarCambios = () => {
+  const guardarCambios = async () => {
     if (edicion.nombre.trim() === '' || edicion.anio.trim() === '' || edicion.sede.trim() === '') {
       setExito('');
       setError('Complete el nombre, el año y la sede de la edición antes de guardar.');
       return;
     }
-    if (!guardarConfiguracion('edicion', edicion)) {
+    setProcesando(true);
+    try {
+      const guardada = await servicio.actualizarEdicion({
+        nombre: edicion.nombre,
+        anio: edicion.anio,
+        sede: edicion.sede,
+        descripcion: edicion.descripcion,
+      });
+      setDatos({ ...datos, edicion: { ...datos.edicion, ...guardada } });
+      setFormulario(null);
+      setError('');
+      setExito('✓ Cambios guardados correctamente.');
+    } catch (e) {
       setExito('');
-      setError('No se pudo guardar en este navegador.');
-      return;
+      setError(servicio.mensajeDeError(e));
+    } finally {
+      setProcesando(false);
     }
-    setError('');
-    setExito('✓ Cambios guardados correctamente.');
   };
 
   const abrirModal = () => {
@@ -53,16 +94,46 @@ function ConfiguracionEdicion() {
     setModalAbierto(false);
   };
 
-  const confirmarCambioEstado = () => {
-    if (!puedeConfirmar) {
+  const confirmarCambioEstado = async () => {
+    if (!puedeConfirmar || procesando) {
       return;
     }
-    setEstado(transicion.siguiente);
-    guardarConfiguracion('estado', transicion.siguiente);
-    setExito(`✓ Estado de la edición actualizado: ${transicion.siguiente}.`);
-    setError('');
-    setModalAbierto(false);
+    setProcesando(true);
+    try {
+      const actualizada = await servicio.avanzarEstado();
+      setDatos({ ...datos, edicion: { ...datos.edicion, estado: actualizada.estado } });
+      setExito(`✓ Estado de la edición actualizado: ${actualizada.estado}.`);
+      setError('');
+    } catch (e) {
+      setExito('');
+      setError(servicio.mensajeDeError(e));
+    } finally {
+      setProcesando(false);
+      setModalAbierto(false);
+    }
   };
+
+  if (cargando || errorCarga) {
+    return (
+      <div className="pagina-configuracion">
+        <div className="contenido">
+          <div className="contenedor">
+            <div className="pagina-cabecera">
+              <div>
+                <h1 className="pagina-titulo">Configuración de la edición</h1>
+              </div>
+            </div>
+            <PestanasConfig activa="Edición" />
+            <EstadoCarga cargando={cargando} error={errorCarga} onReintentar={recargar} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const resumen = resumenCatalogos(datos.edicion);
+  const borradores = datos.trabajos.filter((t) => t.estado === 'Borrador').length;
+  const conteoTrabajos = { borradores, enviados: datos.trabajos.length - borradores };
 
   return (
     <div className="pagina-configuracion">
@@ -83,8 +154,8 @@ function ConfiguracionEdicion() {
               >
                 Cambiar estado de la edición
               </button>
-              <button type="button" className="btn btn-primario" onClick={guardarCambios}>
-                Guardar cambios
+              <button type="button" className="btn btn-primario" onClick={guardarCambios} disabled={procesando}>
+                {procesando ? 'Guardando…' : 'Guardar cambios'}
               </button>
             </div>
           </div>
@@ -153,21 +224,23 @@ function ConfiguracionEdicion() {
             <aside className="lateral">
               <div className="tarjeta">
                 <p className="etiqueta">RESUMEN DE LO CONFIGURADO</p>
-                <div className="resumen-fila"><span>Ejes temáticos</span><strong className="ok">6 · listo</strong></div>
-                <div className="resumen-fila"><span>Tipos de trabajo</span><strong className="ok">4 · listo</strong></div>
-                <div className="resumen-fila"><span>Fechas límite</span><strong className="ok">3 · listo</strong></div>
-                <div className="resumen-fila"><span>Criterios de evaluación</span><strong className="pendiente">Pendiente: pesos suman 95</strong></div>
+                {resumen.map((r) => (
+                  <div className="resumen-fila" key={r.nombre}>
+                    <span>{r.nombre}</span>
+                    <strong className={r.listo ? 'ok' : 'pendiente'}>{r.texto}</strong>
+                  </div>
+                ))}
               </div>
 
               <div className="aviso">
                 <p className="aviso-titulo">{estado}</p>
-                <p>{AVISOS_ESTADO[estado]}</p>
+                <p>{avisoEstado(estado, datos.edicion.cronograma)}</p>
               </div>
 
               <div className="tarjeta">
                 <p className="etiqueta">ACTIVIDAD</p>
-                <div className="resumen-fila"><span>Trabajos recibidos</span><strong>14</strong></div>
-                <div className="resumen-fila"><span>Revisores registrados</span><strong>9</strong></div>
+                <div className="resumen-fila"><span>Trabajos recibidos</span><strong>{datos.trabajos.length}</strong></div>
+                <div className="resumen-fila"><span>Revisores registrados</span><strong>{datos.revisores.length}</strong></div>
               </div>
             </aside>
           </div>
@@ -192,7 +265,7 @@ function ConfiguracionEdicion() {
 
                 <div className="aviso-error">
                   <p className="aviso-titulo">Esta acción tiene efectos inmediatos</p>
-                  <p>{transicion.aviso}</p>
+                  <p>{transicion.aviso(conteoTrabajos)}</p>
                 </div>
 
                 <label className="casilla">
@@ -223,8 +296,8 @@ function ConfiguracionEdicion() {
               <button type="button" className="btn btn-secundario" onClick={cerrarModal}>Cancelar</button>
               <button
                 type="button"
-                className={puedeConfirmar ? 'btn btn-peligro' : 'btn btn-deshabilitado'}
-                disabled={!puedeConfirmar}
+                className={puedeConfirmar && !procesando ? 'btn btn-peligro' : 'btn btn-deshabilitado'}
+                disabled={!puedeConfirmar || procesando}
                 onClick={confirmarCambioEstado}
               >
                 {transicion.boton}

@@ -3,12 +3,23 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import isotipo from '../assets/marca/isotipo.svg';
 import { getCurrentParticipant, signOut } from './cuentaServicio';
+import { apiRequest } from './api';
 
 export default function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   // Menú desplegable del celular (en escritorio no se usa).
   const [menuAbierto, setMenuAbierto] = useState(false);
+  // Año y estado de la edición (HU-2). Se vuelven a pedir al cambiar de página,
+  // así el cambio de estado que hace el comité se ve sin recargar.
+  const [edicion, setEdicion] = useState(null);
+  useEffect(() => {
+    let vigente = true;
+    apiRequest('/edicion')
+      .then((datos) => { if (vigente) setEdicion(datos); })
+      .catch(() => {});
+    return () => { vigente = false; };
+  }, [location.pathname]);
   const registration = getCurrentParticipant()
     || location.state?.registration;
   const isWelcomePage = location.pathname === '/bienvenida' && registration;
@@ -53,13 +64,13 @@ export default function Header() {
               <img src={isotipo} alt="" className="logo-box" />
               <div className="brand-titles">
                 <h2>Congreso Académico Estudiantil</h2>
-                <p>UNIVERSIDAD DE LIMA · EDICIÓN 2026</p>
+                <p>UNIVERSIDAD DE LIMA · EDICIÓN {edicion?.anio ?? ''}</p>
               </div>
             </Link>
 
             <div className="edition-status">
               <span className="status-label">ESTADO DE LA EDICIÓN</span>
-              <span className="status-badge">Recepción abierta</span>
+              <span className="status-badge">{edicion?.estado ?? '…'}</span>
             </div>
 
             <button

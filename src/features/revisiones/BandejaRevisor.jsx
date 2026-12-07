@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRevisiones } from "./revisionesContexto";
-import { obtenerAsignacionesDeRevisor, obtenerTrabajo, REVISOR_ACTUAL } from "./revisionesServicio";
+import { obtenerAsignacionesDeRevisor, obtenerRevisorActual, obtenerTrabajo } from "./revisionesServicio";
 import { TEXTO_RECOMENDACION } from "./consolidado";
 import { diasHasta, formatoFecha, textoDias } from "../../shared/fechas";
 import ilustracionVacia from "../../assets/ilustraciones/vacio-bandeja.svg";
@@ -44,8 +44,13 @@ function pasaFiltro(a, filtro) {
 }
 
 export default function BandejaRevisor() {
-  const { revisiones, cargando, errorCarga } = useRevisiones();
+  const { revisiones, cargando, errorCarga, recargar } = useRevisiones();
   const [filtro, setFiltro] = useState("todas");
+
+  // Al abrir la bandeja se piden los datos de la cuenta con sesión.
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
 
   if (cargando || errorCarga) {
     return (
@@ -56,7 +61,17 @@ export default function BandejaRevisor() {
     );
   }
 
-  const asignaciones = obtenerAsignacionesDeRevisor(REVISOR_ACTUAL)
+  const revisorActual = obtenerRevisorActual();
+  if (!revisorActual) {
+    return (
+      <section className="bandeja">
+        <h1>Mi bandeja de revisión</h1>
+        <p className="bandeja-sub">Su cuenta no está registrada como revisor.</p>
+      </section>
+    );
+  }
+
+  const asignaciones = obtenerAsignacionesDeRevisor(revisorActual.id)
     .map((a) => {
       const revision = revisiones.find((r) => r.asignacionId === a.id);
       const dias = diasHasta(a.fecha);

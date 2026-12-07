@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useRevisiones } from './revisionesContexto';
 import {
@@ -12,20 +12,14 @@ import { calcularConsolidado, MINIMO_REVISIONES, TEXTO_RECOMENDACION, unDecimal 
 import { diaMes, formatoFecha } from '../../shared/fechas';
 import './ConsolidadoTrabajo.css';
 
-const CRITERIOS = obtenerCriterios();
-
 export default function ConsolidadoTrabajo() {
   const { trabajoId } = useParams();
-  const trabajo = obtenerTrabajo(trabajoId);
-  const { cargando, errorCarga } = useRevisiones();
+  const { cargando, errorCarga, recargar } = useRevisiones();
 
-  if (!trabajo) {
-    return (
-      <section className="consolidado">
-        <p className="consolidado-vacio">No se encontró este trabajo.</p>
-      </section>
-    );
-  }
+  // Al abrir el consolidado se piden las revisiones y dictámenes al día.
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
 
   if (cargando || errorCarga) {
     return (
@@ -35,10 +29,20 @@ export default function ConsolidadoTrabajo() {
     );
   }
 
+  const trabajo = obtenerTrabajo(trabajoId);
+  if (!trabajo) {
+    return (
+      <section className="consolidado">
+        <p className="consolidado-vacio">No se encontró este trabajo.</p>
+      </section>
+    );
+  }
+
   return <Consolidado trabajo={trabajo} />;
 }
 
 function Consolidado({ trabajo }) {
+  const CRITERIOS = obtenerCriterios();
   const { revisiones, dictamenes, guardarDictamen } = useRevisiones();
   const [pestana, setPestana] = useState('autor');
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -48,7 +52,7 @@ function Consolidado({ trabajo }) {
   const enviadas = revisiones.filter((r) => r.trabajoId === trabajo.id && r.estado === 'enviada');
   const c = calcularConsolidado(enviadas, CRITERIOS);
   const dictamen = dictamenes.find((d) => d.trabajoId === trabajo.id);
-  // Los dictámenes del seed no tienen estado: se consideran publicados.
+  // Un dictamen en borrador todavía no es definitivo.
   const publicado = dictamen && dictamen.estado !== 'borrador';
   const puedeDecidir = enviadas.length >= MINIMO_REVISIONES && !publicado;
 

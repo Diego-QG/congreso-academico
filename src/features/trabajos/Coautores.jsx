@@ -1,7 +1,18 @@
-import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { getCurrentParticipant } from '../../shared/cuentaServicio';
-import { leerBorrador } from './borrador';
+import {
+  actualizarTrabajo,
+  coautorDesdeApi,
+  coautorParaApi,
+  correoCorrespondencia,
+  cuentaRegresiva,
+  fechaCorta,
+  obtenerEdicion,
+  obtenerMiTrabajo,
+  obtenerTipos,
+  recepcionAbierta,
+} from './trabajosServicio';
 import './Trabajos.css';
 import './Coautores.css';
 
@@ -9,26 +20,103 @@ function correoValido(correo) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
 }
 
+// Integrado en Nuevo trabajo (paso 3) recibe el trabajo por props;
+// en su propia ruta (/nuevo-trabajo/coautores?trabajo=ID) lo pide al API.
 export default function Coautores({
   integrado = false,
+  trabajoIntegrado = null,
+  onVolver,
+  onBorradorActualizado,
+}) {
+  const [searchParams] = useSearchParams();
+  const idParam = searchParams.get('trabajo');
+  const registration = getCurrentParticipant();
+  const isAuthor = ['autor', 'ambos'].includes(registration?.rolParticipacion);
+  const [trabajoCargado, setTrabajoCargado] = useState(null);
+  const [tipos, setTipos] = useState([]);
+  const [edicion, setEdicion] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
+  const necesitaTrabajo = !integrado && Boolean(idParam);
+
+  useEffect(() => {
+    if (!isAuthor) return undefined;
+    let activo = true;
+    Promise.all([
+      obtenerTipos(),
+      obtenerEdicion(),
+      necesitaTrabajo ? obtenerMiTrabajo(idParam) : Promise.resolve(null),
+    ])
+      .then(([tiposApi, edicionApi, trabajoApi]) => {
+        if (!activo) return;
+        setTipos(tiposApi);
+        setEdicion(edicionApi);
+        setTrabajoCargado(trabajoApi);
+        setCargando(false);
+      })
+      .catch((error) => {
+        if (!activo) return;
+        setErrorCarga(error.message);
+        setCargando(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [idParam, isAuthor, necesitaTrabajo]);
+
+  if (!isAuthor) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!integrado && !idParam) {
+    return <Navigate to="/nuevo-trabajo" replace />;
+  }
+
+  const trabajo = integrado ? trabajoIntegrado : trabajoCargado;
+
+  if (cargando || errorCarga || !trabajo) {
+    return (
+      <section className={`coautores${integrado ? ' coautores--integrado' : ''}`}>
+        {cargando
+          ? <p className="coautores__mensaje" role="status">Cargando coautores…</p>
+          : <p className="coautores__error-general" role="alert">{errorCarga || 'No se encontró el trabajo.'}</p>}
+      </section>
+    );
+  }
+
+  return (
+    <EditorCoautores
+      key={trabajo.id}
+      integrado={integrado}
+      trabajo={trabajo}
+      tipos={tipos}
+      edicion={edicion}
+      registration={registration}
+      onVolver={onVolver}
+      onBorradorActualizado={onBorradorActualizado}
+    />
+  );
+}
+
+function EditorCoautores({
+  integrado,
+  trabajo,
+  tipos,
+  edicion,
+  registration,
   onVolver,
   onBorradorActualizado,
 }) {
   const navigate = useNavigate();
-  const registration = getCurrentParticipant();
-
-  const email = registration?.email || registration?.correo || '';
-
-  const claveBorrador = `congreso.trabajo.borrador.${email || 'autor'}`;
-
-  const borrador = leerBorrador(claveBorrador);
+  const autorPrincipal = coautorDesdeApi(trabajo.autor);
+  const email = autorPrincipal.correo || (registration?.email || registration?.correo || '').toLowerCase();
 
   const [coautores, setCoautores] = useState(() => (
-    (Array.isArray(borrador?.coautores) ? borrador.coautores : [])
+    (Array.isArray(trabajo.coautores) ? trabajo.coautores.map(coautorDesdeApi) : [])
       .filter((coautor) => coautor.correo?.toLowerCase() !== email.toLowerCase())
   ));
   const [autorCorrespondencia, setAutorCorrespondencia] = useState(
-    borrador?.autorCorrespondencia || email
+    correoCorrespondencia(trabajo) || email
   );
   const [nuevoCoautor, setNuevoCoautor] = useState({
     nombre: '',
@@ -37,26 +125,23 @@ export default function Coautores({
   });
   const [errores, setErrores] = useState({});
   const [mensaje, setMensaje] = useState('');
+  const [errorApi, setErrorApi] = useState('');
+  const [guardando, setGuardando] = useState(false);
   const [editandoCorreo, setEditandoCorreo] = useState('');
-  const isAuthor = ['autor', 'ambos'].includes(registration?.rolParticipacion);
-
-  if (!isAuthor) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (!borrador) {
-    return <Navigate to="/nuevo-trabajo" replace />;
-  }
 
   const autores = [
     {
-      nombre: `${registration.nombres || ''} ${registration.apellidos || ''}`.trim(),
+      nombre: autorPrincipal.nombre || `${registration?.nombres || ''} ${registration?.apellidos || ''}`.trim(),
       correo: email,
-      institucion: registration.institucion || 'Universidad de Lima',
+      institucion: autorPrincipal.institucion || registration?.institucion || 'Universidad de Lima',
     },
     ...coautores,
   ];
-  const maxCoautores = 4;
+  const tipo = tipos.find((item) => item.nombre === trabajo.tipo);
+  const maxCoautores = tipo?.maximo ?? 4;
+  const recepcion = edicion?.cronograma?.recepcion;
+  const abierta = recepcionAbierta(edicion);
+  const faltan = cuentaRegresiva(recepcion, '-');
 
   function actualizarNuevoCoautor(event) {
     const { name, value } = event.target;
@@ -84,7 +169,7 @@ export default function Coautores({
     }
     if (!institucion) nuevosErrores.institucion = 'Ingrese la institución.';
     if (!editandoCorreo && coautores.length >= maxCoautores) {
-      nuevosErrores.limite = 'El trabajo admite hasta 4 coautores además del autor principal.';
+      nuevosErrores.limite = `El trabajo admite hasta ${maxCoautores} coautores además del autor principal.`;
     }
 
     setErrores(nuevosErrores);
@@ -102,7 +187,7 @@ export default function Coautores({
     setNuevoCoautor({
       nombre: '',
       correo: '',
-      institucion: registration.institucion || '',
+      institucion: registration?.institucion || '',
     });
     setErrores({});
     setMensaje('');
@@ -119,28 +204,30 @@ export default function Coautores({
     setMensaje('');
   }
 
-  function guardarYContinuar() {
+  async function guardarYContinuar() {
     if (!autores.some((autor) => autor.correo === autorCorrespondencia)) {
       setErrores({ correspondencia: 'Seleccione un autor de correspondencia.' });
       return;
     }
 
-    const borradorActualizado = {
-      ...borrador,
-      coautores,
-      autorCorrespondencia,
-      guardadoEn: new Date().toISOString(),
-    };
-
+    setGuardando(true);
+    setErrorApi('');
+    setMensaje('');
     try {
-      window.localStorage.setItem(claveBorrador, JSON.stringify(borradorActualizado));
-    } catch {
-      setMensaje('No se pudieron guardar los cambios de coautores. Inténtelo de nuevo.');
-      return;
+      const actualizado = await actualizarTrabajo(trabajo.id, {
+        coautores: coautores.map(coautorParaApi),
+        autorCorrespondencia,
+      });
+      if (onBorradorActualizado) {
+        onBorradorActualizado(actualizado);
+      } else {
+        navigate(`/nuevo-trabajo?trabajo=${encodeURIComponent(actualizado.id)}`);
+      }
+    } catch (error) {
+      setErrorApi(error.message);
+    } finally {
+      setGuardando(false);
     }
-
-    onBorradorActualizado?.(borradorActualizado);
-    setMensaje('Coautores guardados en el borrador. El siguiente paso aún no está disponible.');
   }
 
   function volverADatosGenerales() {
@@ -149,20 +236,23 @@ export default function Coautores({
       return;
     }
 
-    navigate('/nuevo-trabajo', { state: { editarBorrador: true } });
+    navigate(`/nuevo-trabajo?trabajo=${encodeURIComponent(trabajo.id)}`, { state: { editarBorrador: true } });
   }
 
   return (
     <section className={`coautores${integrado ? ' coautores--integrado' : ''}`}>
       {!integrado && <div className="trabajos__aviso coautores__aviso">
-        <span><strong>Recepción abierta.</strong> Cierra el 30/09/2026 a las 23:59.</span>
-        <strong>Faltan 12 días - 04:11 h</strong>
+        <span>
+          <strong>{abierta ? 'Recepción abierta.' : 'Recepción cerrada.'}</strong>
+          {' '}{abierta ? 'Cierra' : 'Cerró'} el {fechaCorta(recepcion?.fecha)} a las {recepcion?.hora}.
+        </span>
+        {abierta && faltan && <strong>{faltan}</strong>}
       </div>}
 
       <header className="coautores__encabezado">
         <div>
           <h1>Coautores</h1>
-          <p>Paso 3 de 3 · {borrador.id} · {borrador.formulario.tipo} (hasta 4 coautores)</p>
+          <p>Paso 3 de 3 · {trabajo.codigo} · {trabajo.tipo || 'Tipo pendiente'} (hasta {maxCoautores} coautores)</p>
         </div>
         <div className="coautores__acciones">
           <button
@@ -172,13 +262,19 @@ export default function Coautores({
           >
             Volver a datos generales
           </button>
-          <button className="coautores__boton coautores__boton--primario" type="button" onClick={guardarYContinuar}>
-            Continuar
+          <button
+            className="coautores__boton coautores__boton--primario"
+            type="button"
+            onClick={guardarYContinuar}
+            disabled={guardando || !abierta}
+          >
+            {guardando ? 'Guardando…' : 'Continuar'}
           </button>
         </div>
       </header>
 
       {mensaje && <p className="coautores__mensaje" role="status">{mensaje}</p>}
+      {errorApi && <p className="coautores__error-general" role="alert">{errorApi}</p>}
       {errores.correspondencia && <p className="coautores__error-general" role="alert">{errores.correspondencia}</p>}
 
       <div className="coautores__contenido">
@@ -272,7 +368,7 @@ export default function Coautores({
                 type="button"
                 onClick={() => {
                   setEditandoCorreo('');
-                  setNuevoCoautor({ nombre: '', correo: '', institucion: registration.institucion || '' });
+                  setNuevoCoautor({ nombre: '', correo: '', institucion: registration?.institucion || '' });
                   setErrores({});
                 }}
               >

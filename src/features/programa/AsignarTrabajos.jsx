@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { usePrograma } from './programaContexto';
@@ -15,7 +15,13 @@ import './AsignarTrabajos.css';
 
 export default function AsignarTrabajos() {
   const { sesionId } = useParams();
-  const { sesiones, cargando, error } = usePrograma();
+  const { sesiones, cargando, error, recargar } = usePrograma();
+
+  // Al abrir la pantalla se vuelven a pedir los datos: un dictamen recién
+  // publicado (HU-5) aparece entre los trabajos aceptados sin recargar la página.
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
 
   if (cargando || error) {
     return (

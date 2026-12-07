@@ -31,6 +31,7 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   if (!response.ok || data === null) {
     const error = new Error(data?.error || 'No se pudo completar la solicitud.');
     error.code = data?.code;
+    error.status = response.status;
     throw error;
   }
 

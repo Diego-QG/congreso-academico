@@ -9,11 +9,6 @@
   font-size: 11px;
 }
 
-.mis-trabajos__aviso-demostracion {
-  margin-top: 8px;
-  color: var(--color-text-muted);
-  font-size: 10px;
-}
 
 .mis-trabajos__encabezado,
 .mis-trabajos__herramientas,
@@ -171,14 +166,6 @@
   color: #315f91;
 }
 
-.mis-trabajos__etiqueta-demostracion {
-  display: inline-block;
-  margin-bottom: 5px;
-  padding: 3px 6px;
-  background: #f3f0ed;
-  color: #756b66;
-  font-size: 9px;
-}
 
 .mis-trabajos__tarjeta h2 {
   margin-bottom: 4px;

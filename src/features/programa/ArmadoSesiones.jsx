@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
@@ -19,8 +19,14 @@ function ordenar(sesiones) {
 }
 
 export default function ArmadoSesiones() {
-  const { sesiones, programa, trabajosAceptados, cargando, error, guardarSesion, eliminarSesion, cambiarPublicacion } =
+  const { sesiones, programa, trabajosAceptados, cargando, error, recargar, guardarSesion, eliminarSesion, cambiarPublicacion } =
     usePrograma();
+
+  // Al abrir la pantalla se vuelven a pedir los datos: un dictamen recién
+  // publicado (HU-5) aparece entre los trabajos aceptados sin recargar la página.
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
   // null: cerrado · {}: nueva sesión · { sesion }: editar
   const [formulario, setFormulario] = useState(null);
   const [aEliminar, setAEliminar] = useState(null);
