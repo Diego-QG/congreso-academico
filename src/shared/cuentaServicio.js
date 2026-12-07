@@ -74,26 +74,25 @@ export function signOut() {
   window.localStorage.removeItem(TOKEN_KEY);
 }
 
-export function startCommitteeDemoSession(rememberMe = false) {
-  const participant = {
-    nombres: 'Comité',
-    apellidos: 'Demostración',
-    email: 'comite.demo@local',
-    rolParticipacion: 'comite'
-  };
-  setCurrentParticipant(participant, rememberMe);
+// Cuentas de demostración: existen de verdad en la base de datos del API
+// (con su rol), así que entran con un token real como cualquier usuario.
+const CUENTA_DEMO_COMITE = { email: 'comite@congreso.demo', password: 'Comite2026!' };
+const CUENTA_DEMO_REVISOR = { email: 'revisor@congreso.demo', password: 'Revisor2026!' };
+
+async function iniciarSesionDemo(cuenta, rememberMe) {
+  const participant = await signIn(cuenta.email, cuenta.password, rememberMe);
+  if (!participant) {
+    throw new Error('La cuenta de demostración no existe en el API.');
+  }
   return participant;
 }
 
+export function startCommitteeDemoSession(rememberMe = false) {
+  return iniciarSesionDemo(CUENTA_DEMO_COMITE, rememberMe);
+}
+
 export function startReviewerDemoSession(rememberMe = false) {
-  const participant = {
-    nombres: 'Revisor',
-    apellidos: 'Demostración',
-    email: 'revisor.demo@local',
-    rolParticipacion: 'revisor'
-  };
-  setCurrentParticipant(participant, rememberMe);
-  return participant;
+  return iniciarSesionDemo(CUENTA_DEMO_REVISOR, rememberMe);
 }
 
 export async function createAccount(participant, password) {
