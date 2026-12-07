@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
+import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import './ConfiguracionEdicion.css';
 import { TIPOS_INICIALES, FORMATOS } from './datosConfiguracion.js';
+import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
 
 const FORMULARIO_VACIO = { id: null, nombre: '', extension: '', formato: 'PDF', admite: false, maximo: '1' };
 
 function TiposTrabajo() {
-  const [tipos, setTipos] = useState(TIPOS_INICIALES);
+  const [tipos, setTiposEstado] = useState(() => leerConfiguracion('tipos', TIPOS_INICIALES));
+
+  const setTipos = (nuevos) => {
+    setTiposEstado(nuevos);
+    guardarConfiguracion('tipos', nuevos);
+  };
   const [modal, setModal] = useState(null);
   const [errores, setErrores] = useState({});
 
@@ -36,7 +43,7 @@ function TiposTrabajo() {
   const guardarTipo = () => {
     const nuevosErrores = {};
 
-    if (modal.nombre === '') {
+    if (modal.nombre.trim() === '') {
       nuevosErrores.nombre = 'Ingrese el nombre del tipo de trabajo.';
     }
     if (modal.extension === '') {
@@ -55,7 +62,7 @@ function TiposTrabajo() {
 
     const tipoGuardado = {
       id: modal.id,
-      nombre: modal.nombre,
+      nombre: modal.nombre.trim(),
       extension: modal.extension,
       formato: modal.formato,
       admite: modal.admite,
@@ -71,7 +78,10 @@ function TiposTrabajo() {
     cerrarModal();
   };
 
+  const [porEliminar, setPorEliminar] = useState(null);
+
   const eliminarTipo = (id) => {
+    setPorEliminar(null);
     setTipos(tipos.filter((t) => t.id !== id));
   };
 
@@ -117,7 +127,7 @@ function TiposTrabajo() {
                     <td className="columna-acciones">
                       <button type="button" className="enlace-accion" onClick={() => abrirEditar(tipo)}>Editar</button>
                       {' · '}
-                      <button type="button" className="enlace-accion" onClick={() => eliminarTipo(tipo.id)}>Eliminar</button>
+                      <button type="button" className="enlace-accion" onClick={() => setPorEliminar(tipo)}>Eliminar</button>
                     </td>
                   </tr>
                 ))}
@@ -222,6 +232,14 @@ function TiposTrabajo() {
         </div>
       ) : null}
 
+      <DialogoConfirmacion
+        abierto={porEliminar !== null}
+        titulo="¿Eliminar el tipo de trabajo?"
+        mensaje={porEliminar ? `Se eliminará «${porEliminar.nombre}». Esta acción no se puede deshacer.` : ''}
+        textoConfirmar="Eliminar"
+        onConfirmar={() => eliminarTipo(porEliminar.id)}
+        onCancelar={() => setPorEliminar(null)}
+      />
     </div>
   );
 }

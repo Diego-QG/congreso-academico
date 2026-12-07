@@ -2,10 +2,11 @@ import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
 import './ConfiguracionEdicion.css';
 import { EDICION_INICIAL, TRANSICIONES_ESTADO, AVISOS_ESTADO } from './datosConfiguracion.js';
+import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
 
 function ConfiguracionEdicion() {
-  const [edicion, setEdicion] = useState(EDICION_INICIAL);
-  const [estado, setEstado] = useState('Recepción abierta');
+  const [edicion, setEdicion] = useState(() => leerConfiguracion('edicion', EDICION_INICIAL));
+  const [estado, setEstado] = useState(() => leerConfiguracion('estado', 'Recepción abierta'));
   const [exito, setExito] = useState('');
   const [error, setError] = useState('');
 
@@ -33,6 +34,11 @@ function ConfiguracionEdicion() {
       setError('Complete el nombre, el año y la sede de la edición antes de guardar.');
       return;
     }
+    if (!guardarConfiguracion('edicion', edicion)) {
+      setExito('');
+      setError('No se pudo guardar en este navegador.');
+      return;
+    }
     setError('');
     setExito('✓ Cambios guardados correctamente.');
   };
@@ -52,6 +58,7 @@ function ConfiguracionEdicion() {
       return;
     }
     setEstado(transicion.siguiente);
+    guardarConfiguracion('estado', transicion.siguiente);
     setExito(`✓ Estado de la edición actualizado: ${transicion.siguiente}.`);
     setError('');
     setModalAbierto(false);

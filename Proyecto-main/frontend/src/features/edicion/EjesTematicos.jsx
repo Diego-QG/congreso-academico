@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
+import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import './ConfiguracionEdicion.css';
 import { EJES_INICIALES } from './datosConfiguracion.js';
+import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
 
 const FORMULARIO_VACIO = { id: null, nombre: '', descripcion: '', responsable: '', trabajos: 0 };
 
 function EjesTematicos() {
-  const [ejes, setEjes] = useState(EJES_INICIALES);
+  const [ejes, setEjesEstado] = useState(() => leerConfiguracion('ejes', EJES_INICIALES));
+
+  const setEjes = (nuevos) => {
+    setEjesEstado(nuevos);
+    guardarConfiguracion('ejes', nuevos);
+  };
   const [mensaje, setMensaje] = useState('');
   const [modal, setModal] = useState(null);
   const [errores, setErrores] = useState({});
@@ -70,7 +77,10 @@ function EjesTematicos() {
     cerrarModal();
   };
 
+  const [porEliminar, setPorEliminar] = useState(null);
+
   const eliminarEje = (id) => {
+    setPorEliminar(null);
     const eje = ejes.find((e) => e.id === id);
     if (eje.trabajos > 0) {
       setMensaje(`No se puede eliminar "${eje.nombre}": primero reasigne sus trabajos.`);
@@ -135,7 +145,7 @@ function EjesTematicos() {
                             Editar
                           </button>
                           {' · '}
-                          <button type="button" className="enlace-accion" onClick={() => eliminarEje(eje.id)}>
+                          <button type="button" className="enlace-accion" onClick={() => (eje.trabajos > 0 ? eliminarEje(eje.id) : setPorEliminar(eje))}>
                             Eliminar
                           </button>
                         </td>
@@ -220,6 +230,14 @@ function EjesTematicos() {
         </div>
       ) : null}
 
+      <DialogoConfirmacion
+        abierto={porEliminar !== null}
+        titulo="¿Eliminar el eje temático?"
+        mensaje={porEliminar ? `Se eliminará «${porEliminar.nombre}». Esta acción no se puede deshacer.` : ''}
+        textoConfirmar="Eliminar"
+        onConfirmar={() => eliminarEje(porEliminar.id)}
+        onCancelar={() => setPorEliminar(null)}
+      />
     </div>
   );
 }

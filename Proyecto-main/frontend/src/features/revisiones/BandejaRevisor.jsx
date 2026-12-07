@@ -1,14 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useRevisiones } from "./revisionesContexto";
-import { obtenerAsignacionesDeRevisor, obtenerTrabajo } from "./revisionesServicio";
+import { obtenerAsignacionesDeRevisor, obtenerTrabajo, REVISOR_ACTUAL } from "./revisionesServicio";
 import { TEXTO_RECOMENDACION } from "./consolidado";
 import { diasHasta, formatoFecha, textoDias } from "../../shared/fechas";
 import ilustracionVacia from "../../assets/ilustraciones/vacio-bandeja.svg";
 import "./BandejaRevisor.css";
-
-// Temporal: se leerá de la sesión cuando HU-1 tenga el contexto compartido.
-const REVISOR_ACTUAL = "R5";
 
 const FILTROS = [
   { valor: "todas", texto: "Todas" },

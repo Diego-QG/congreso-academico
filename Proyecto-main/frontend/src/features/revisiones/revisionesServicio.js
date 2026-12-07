@@ -3,6 +3,9 @@ import seed from '../../data/seed.json';
 const CLAVE_REVISIONES = 'congreso.revisiones';
 const CLAVE_DICTAMENES = 'congreso.dictamenes';
 
+// Temporal: se leerá de la sesión cuando el backend relacione cada cuenta con su revisor.
+export const REVISOR_ACTUAL = 'R5';
+
 
 export function obtenerCriterios() {
   return seed.edicion.criterios;

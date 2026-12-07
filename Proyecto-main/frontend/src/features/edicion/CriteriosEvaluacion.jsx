@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import PestanasConfig from './PestanasConfig';
+import DialogoConfirmacion from '../../shared/DialogoConfirmacion';
 import './ConfiguracionEdicion.css';
 import { CRITERIOS_INICIALES } from './datosConfiguracion.js';
+import { leerConfiguracion, guardarConfiguracion } from './almacenConfiguracion.js';
 
 const FORMULARIO_VACIO = { id: null, nombre: '', descripcion: '', peso: '' };
 
@@ -10,7 +12,7 @@ function textoPuntos(cantidad) {
 }
 
 function CriteriosEvaluacion() {
-  const [criterios, setCriterios] = useState(CRITERIOS_INICIALES);
+  const [criterios, setCriterios] = useState(() => leerConfiguracion('criterios', CRITERIOS_INICIALES));
   const [modal, setModal] = useState(null);
   const [errores, setErrores] = useState({});
   const [guardado, setGuardado] = useState(false);
@@ -45,7 +47,7 @@ function CriteriosEvaluacion() {
     const nuevosErrores = {};
     const peso = modal.peso * 1;
 
-    if (modal.nombre === '') {
+    if (modal.nombre.trim() === '') {
       nuevosErrores.nombre = 'Ingrese el nombre del criterio.';
     }
     if (peso < 1 || peso > 100) {
@@ -59,7 +61,7 @@ function CriteriosEvaluacion() {
 
     const criterioGuardado = {
       id: modal.id,
-      nombre: modal.nombre,
+      nombre: modal.nombre.trim(),
       descripcion: modal.descripcion,
       peso: peso,
     };
@@ -74,13 +76,16 @@ function CriteriosEvaluacion() {
     cerrarModal();
   };
 
+  const [porEliminar, setPorEliminar] = useState(null);
+
   const eliminarCriterio = (id) => {
+    setPorEliminar(null);
     setCriterios(criterios.filter((c) => c.id !== id));
     setGuardado(false);
   };
 
   const guardarCriterios = () => {
-    setGuardado(true);
+    setGuardado(guardarConfiguracion('criterios', criterios));
   };
 
   return (
@@ -148,7 +153,7 @@ function CriteriosEvaluacion() {
                     <td className="columna-acciones">
                       <button type="button" className="enlace-accion" onClick={() => abrirEditar(criterio)}>Editar</button>
                       {' · '}
-                      <button type="button" className="enlace-accion" onClick={() => eliminarCriterio(criterio.id)}>Eliminar</button>
+                      <button type="button" className="enlace-accion" onClick={() => setPorEliminar(criterio)}>Eliminar</button>
                     </td>
                   </tr>
                 ))}
@@ -222,6 +227,14 @@ function CriteriosEvaluacion() {
         </div>
       ) : null}
 
+      <DialogoConfirmacion
+        abierto={porEliminar !== null}
+        titulo="¿Eliminar el criterio?"
+        mensaje={porEliminar ? `Se eliminará «${porEliminar.nombre}». Esta acción no se puede deshacer.` : ''}
+        textoConfirmar="Eliminar"
+        onConfirmar={() => eliminarCriterio(porEliminar.id)}
+        onCancelar={() => setPorEliminar(null)}
+      />
     </div>
   );
 }

@@ -152,7 +152,7 @@ export default function RecuperarContrasena() {
           <div className="new-password-step">
             <h1>Cree su nueva contraseña</h1>
             <p className="recovery-description">
-              La nueva contraseña reemplaza a la anterior en todos sus dispositivos.
+              La nueva contraseña reemplaza a la anterior.
             </p>
             {passwordSaveError && (
               <p className="recovery-error" role="alert">{passwordSaveError}</p>
@@ -198,7 +198,7 @@ export default function RecuperarContrasena() {
                 </span>
               </div>
               <button type="submit" className="recovery-send-button" disabled={isSavingPassword}>
-                {isSavingPassword ? 'Guardando...' : 'Guardar y entrar'}
+                {isSavingPassword ? 'Guardando...' : 'Guardar contraseña'}
               </button>
             </form>
           </div>
@@ -210,7 +210,7 @@ export default function RecuperarContrasena() {
             </div>
             <h1>Enlace de recuperación</h1>
             <p>
-              En este modo de desarrollo no se envía un correo. Revise la terminal del backend para abrir el enlace. Vence en 30 minutos.
+              Esta versión todavía no envía correos: el enlace se registra en el servidor. Vence en 30 minutos.
             </p>
             {error && <p className="recovery-error" role="alert">{error}</p>}
             <div className="recovery-resend-actions">
@@ -237,7 +237,7 @@ export default function RecuperarContrasena() {
           <>
             <h1>Recuperar contraseña</h1>
             <p className="recovery-description">
-              Ingrese el correo con el que se registró. Le enviaremos un enlace para crear una nueva contraseña.
+              Ingrese el correo con el que se registró. Se generará un enlace para crear una nueva contraseña.
             </p>
             <form className="recovery-form" onSubmit={handleSubmit} noValidate>
               <div className="recovery-field">

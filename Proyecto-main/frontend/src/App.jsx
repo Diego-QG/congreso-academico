@@ -76,7 +76,9 @@ export default function App() {
           </Route>
 
           <Route element={<RutaProtegida rolesPermitidos={['comite']} />}>
-            <Route path="/comite/asignaciones" element={<AsignacionRevisores />} />
+            <Route path="/comite/asignaciones" element={<AsignacionRevisores key="trabajos" />} />
+            <Route path="/comite/revisores" element={<AsignacionRevisores key="revisores" vistaInicial="revisores" />} />
+            <Route path="/comite/seguimiento" element={<AsignacionRevisores key="seguimiento" vistaInicial="seguimiento" />} />
             <Route
               path="/comite/trabajos/:trabajoId/consolidado"
               element={<ConsolidadoTrabajo />}

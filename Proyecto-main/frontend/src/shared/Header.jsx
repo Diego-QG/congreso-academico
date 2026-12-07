@@ -9,8 +9,8 @@ export default function Header() {
   const navigate = useNavigate();
   // Menú desplegable del celular (en escritorio no se usa).
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const registration = location.state?.registration
-    || getCurrentParticipant();
+  const registration = getCurrentParticipant()
+    || location.state?.registration;
   const isWelcomePage = location.pathname === '/bienvenida' && registration;
   const hasReviewerRole = ['revisor', 'ambos'].includes(registration?.rolParticipacion);
   const hasAuthorRole = ['autor', 'ambos'].includes(registration?.rolParticipacion);
@@ -84,11 +84,13 @@ export default function Header() {
           <ul className="nav-links">
             {registration ? (
               <>
-                <li>
-                  {isWelcomePage
-                    ? <a href="#inicio" className="active">Inicio</a>
-                    : <NavLink to="/">Inicio</NavLink>}
-                </li>
+                {!hasCommitteeRole && (
+                  <li>
+                    {isWelcomePage
+                      ? <a href="#inicio" className="active">Inicio</a>
+                      : <NavLink to="/">Inicio</NavLink>}
+                  </li>
+                )}
                 {hasAuthorRole && (
                   <li><NavLink to="/nuevo-trabajo">Nuevo trabajo</NavLink></li>
                 )}
@@ -100,8 +102,10 @@ export default function Header() {
                 )}
                 {hasCommitteeRole && (
                   <>
-                    <li><NavLink to="/comite/edicion">Edición</NavLink></li>
-                    <li><NavLink to="/comite/asignaciones">Asignaciones</NavLink></li>
+                    <li><NavLink to="/comite/edicion">Configuración</NavLink></li>
+                    <li><NavLink to="/comite/asignaciones">Trabajos recibidos</NavLink></li>
+                    <li><NavLink to="/comite/revisores">Revisores</NavLink></li>
+                    <li><NavLink to="/comite/seguimiento">Seguimiento</NavLink></li>
                     <li><NavLink to="/comite/programa">Programa</NavLink></li>
                   </>
                 )}

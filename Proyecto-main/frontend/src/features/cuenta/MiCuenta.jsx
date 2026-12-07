@@ -17,7 +17,8 @@ const INTEREST_LINES = [
 ];
 
 function readRegistration(locationState) {
-  return locationState?.registration || getCurrentParticipant();
+  // Primero la sesión guardada: el estado de la ruta puede traer datos anteriores.
+  return getCurrentParticipant() || locationState?.registration;
 }
 
 export default function MiCuenta() {
