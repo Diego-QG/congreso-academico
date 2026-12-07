@@ -1,6 +1,7 @@
 import datosEdicion from '../data/datos-edicion.json' with { type: 'json' };
 import * as repo from '../repositories/edicionRepository.js';
 import * as trabajosRepo from '../repositories/trabajos.repository.js';
+import Revision from '../models/revision.js';
 
 // Se usa solo si la tabla de ediciones está vacía (la misma edición que carga preparar.js).
 const EDICION_POR_DEFECTO = datosEdicion.edicion;
@@ -226,6 +227,15 @@ async function exigirCriteriosEditables(clave, edicion) {
       409,
       'CRITERIA_LOCKED',
       'Los criterios no se pueden modificar una vez iniciada la revisión.'
+    );
+  }
+  // Las revisiones guardan sus puntajes por id de criterio: si ya existen,
+  // crear, cambiar o borrar un criterio dejaría puntajes desalineados.
+  if (clave === 'criterios' && (await Revision.count()) > 0) {
+    throw crearError(
+      409,
+      'CRITERIA_LOCKED',
+      'Los criterios no se pueden modificar porque ya hay revisiones registradas.'
     );
   }
 }
